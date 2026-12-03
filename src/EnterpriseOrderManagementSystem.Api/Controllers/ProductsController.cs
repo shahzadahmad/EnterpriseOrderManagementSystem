@@ -1,4 +1,5 @@
 ﻿
+using EnterpriseOrderManagementSystem.API.Contracts.Common;
 using EnterpriseOrderManagementSystem.API.Contracts.Products;
 using EnterpriseOrderManagementSystem.Application.Common.Models;
 using EnterpriseOrderManagementSystem.Application.DTOs.Products;
@@ -75,31 +76,22 @@ public sealed class ProductsController : BaseApiController
     /// <summary>Retrieves products using pagination.</summary>
     [HttpGet]
     [ProducesResponseType(
-        typeof(PaginatedResult<ProductDto>),
-        StatusCodes.Status200OK)]
+    typeof(PaginatedResult<ProductDto>),
+    StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<PaginatedResult<ProductDto>>> GetAll(
-        [FromQuery] int pageNumber = 1,
-        [FromQuery] int pageSize = 20,
-        CancellationToken cancellationToken = default)
+    [FromQuery] PaginationQuery pagination,
+    CancellationToken cancellationToken = default)
     {
-        if (pageNumber < 1 || pageSize < 1 || pageSize > 100)
-        {
-            return BadRequest(new
-            {
-                message = "pageNumber must be at least 1, and pageSize must be between 1 and 100."
-            });
-        }
+        var request = new PaginationRequest(
+            pagination.PageNumber,
+            pagination.PageSize);
 
-        var pagination = new PaginationRequest(
-            pageNumber,
-            pageSize);
-
-        var products = await Sender.Send(
-            new GetProductsQuery(pagination),
+        var result = await Sender.Send(
+            new GetProductsQuery(request),
             cancellationToken);
 
-        return Ok(products);
+        return Ok(result);
     }
 
     #endregion

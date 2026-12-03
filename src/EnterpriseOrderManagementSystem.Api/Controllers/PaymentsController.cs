@@ -1,4 +1,5 @@
-﻿using EnterpriseOrderManagementSystem.API.Contracts.Payments;
+﻿using EnterpriseOrderManagementSystem.API.Contracts.Common;
+using EnterpriseOrderManagementSystem.API.Contracts.Payments;
 using EnterpriseOrderManagementSystem.Application.Common.Models;
 using EnterpriseOrderManagementSystem.Application.DTOs.Payments;
 using EnterpriseOrderManagementSystem.Application.Features.Payments.Commands;
@@ -85,22 +86,23 @@ public sealed class PaymentsController : BaseApiController
         StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<PaginatedResult<PaymentDto>>> GetAll(
-        [FromQuery] int pageNumber = 1,
-        [FromQuery] int pageSize = 20,
+        [FromQuery] PaginationQuery pagination,
         CancellationToken cancellationToken = default)
     {
-        if (pageNumber < 1 || pageSize < 1 || pageSize > 100)
+        if (pagination.PageNumber < 1 || pagination.PageSize < 1 || pagination.PageSize > 100)
         {
             return BadRequest(new
             {
-                message =
-                    "pageNumber must be at least 1, and pageSize must be between 1 and 100."
+                message = "pageNumber must be at least 1, and pageSize must be between 1 and 100."
             });
         }
 
+        var request = new PaginationRequest(
+            pagination.PageNumber,
+            pagination.PageSize);
+
         var result = await Sender.Send(
-            new GetPaymentsQuery(
-                new PaginationRequest(pageNumber, pageSize)),
+            new GetPaymentsQuery(request),
             cancellationToken);
 
         return Ok(result);

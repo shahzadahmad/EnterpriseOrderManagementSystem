@@ -54,6 +54,66 @@ public sealed class CustomerValidatorTests
 public sealed class InventoryValidatorTests
 {
     [Fact]
+    public void CreateInventory_ShouldAcceptValidCommand()
+    => new CreateInventoryCommandValidator().TestValidate(
+        new CreateInventoryCommand(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            10,
+            100))
+        .ShouldNotHaveAnyValidationErrors();
+
+    [Fact]
+    public void CreateInventory_ShouldRejectEmptyProductId()
+        => new CreateInventoryCommandValidator().TestValidate(
+            new CreateInventoryCommand(
+                Guid.Empty,
+                Guid.NewGuid(),
+                10,
+                100))
+            .ShouldHaveValidationErrorFor(x => x.ProductId);
+
+    [Fact]
+    public void CreateInventory_ShouldRejectEmptyWarehouseId()
+        => new CreateInventoryCommandValidator().TestValidate(
+            new CreateInventoryCommand(
+                Guid.NewGuid(),
+                Guid.Empty,
+                10,
+                100))
+            .ShouldHaveValidationErrorFor(x => x.WarehouseId);
+
+    [Fact]
+    public void CreateInventory_ShouldRejectNegativeReorderLevel()
+        => new CreateInventoryCommandValidator().TestValidate(
+            new CreateInventoryCommand(
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                -1,
+                100))
+            .ShouldHaveValidationErrorFor(x => x.ReorderLevel);
+
+    [Fact]
+    public void CreateInventory_ShouldRejectZeroMaximumQuantity()
+        => new CreateInventoryCommandValidator().TestValidate(
+            new CreateInventoryCommand(
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                0,
+                0))
+            .ShouldHaveValidationErrorFor(x => x.MaximumQuantity);
+
+    [Fact]
+    public void CreateInventory_ShouldRejectReorderLevelAboveMaximum()
+        => new CreateInventoryCommandValidator().TestValidate(
+            new CreateInventoryCommand(
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                101,
+                100))
+            .ShouldHaveValidationErrorFor(x => x.ReorderLevel);
+
+    [Fact]
     public void AdjustStock_ShouldAcceptValidCommand()
         => new AdjustStockCommandValidator().TestValidate(
             new AdjustStockCommand(Guid.NewGuid(), 0, "REF", "Reason")).ShouldNotHaveAnyValidationErrors();

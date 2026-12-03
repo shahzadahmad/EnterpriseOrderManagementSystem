@@ -1,4 +1,5 @@
-﻿using EnterpriseOrderManagementSystem.API.Contracts.Customers;
+﻿using EnterpriseOrderManagementSystem.API.Contracts.Common;
+using EnterpriseOrderManagementSystem.API.Contracts.Customers;
 using EnterpriseOrderManagementSystem.Application.Common.Models;
 using EnterpriseOrderManagementSystem.Application.DTOs.Customers;
 using EnterpriseOrderManagementSystem.Application.Features.Customers.Commands;
@@ -71,19 +72,18 @@ public sealed class CustomersController : BaseApiController
     [ProducesResponseType(typeof(PaginatedResult<CustomerDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<PaginatedResult<CustomerDto>>> GetAll(
-        [FromQuery] int pageNumber = 1,
-        [FromQuery] int pageSize = 20,
+        [FromQuery] PaginationQuery pagination,   
         CancellationToken cancellationToken = default)
     {
-        var pagination = new PaginationRequest(
-               pageNumber,
-               pageSize);
+        var request = new PaginationRequest(
+            pagination.PageNumber,
+            pagination.PageSize);
 
-        var customers = await Sender.Send(
-            new GetCustomersQuery(pagination),
+        var result = await Sender.Send(
+            new GetCustomersQuery(request),
             cancellationToken);
 
-        return Ok(customers);
+        return Ok(result);
     }
 
     #endregion

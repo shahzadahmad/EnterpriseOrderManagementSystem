@@ -1,4 +1,5 @@
 ﻿
+using EnterpriseOrderManagementSystem.API.Contracts.Common;
 using EnterpriseOrderManagementSystem.API.Contracts.Orders;
 using EnterpriseOrderManagementSystem.Application.Common.Models;
 using EnterpriseOrderManagementSystem.Application.DTOs.Orders;
@@ -71,11 +72,10 @@ public sealed class OrdersController : BaseApiController
         StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<PaginatedResult<OrderDto>>> GetAll(
-        [FromQuery] int pageNumber = 1,
-        [FromQuery] int pageSize = 20,
+        [FromQuery] PaginationQuery pagination,
         CancellationToken cancellationToken = default)
     {
-        if (pageNumber < 1 || pageSize < 1 || pageSize > 100)
+        if (pagination.PageNumber < 1 || pagination.PageSize < 1 || pagination.PageSize > 100)
         {
             return BadRequest(new
             {
@@ -83,9 +83,12 @@ public sealed class OrdersController : BaseApiController
             });
         }
 
+        var request = new PaginationRequest(
+            pagination.PageNumber,
+            pagination.PageSize);
+
         var result = await Sender.Send(
-            new GetOrdersQuery(
-                new PaginationRequest(pageNumber, pageSize)),
+            new GetOrdersQuery(request),
             cancellationToken);
 
         return Ok(result);
