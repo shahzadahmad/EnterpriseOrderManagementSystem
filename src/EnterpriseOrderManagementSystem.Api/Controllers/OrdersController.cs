@@ -5,6 +5,7 @@ using EnterpriseOrderManagementSystem.Application.Common.Models;
 using EnterpriseOrderManagementSystem.Application.DTOs.Orders;
 using EnterpriseOrderManagementSystem.Application.Features.Orders.Commands;
 using EnterpriseOrderManagementSystem.Application.Features.Orders.Queries;
+using EnterpriseOrderManagementSystem.Domain.Aggregates.CustomerAggregate;
 using Microsoft.AspNetCore.Mvc;
 
 namespace EnterpriseOrderManagementSystem.API.Controllers;
@@ -20,21 +21,26 @@ public sealed class OrdersController : BaseApiController
 
     /// <summary>Creates a pending order for an existing customer.</summary>
     [HttpPost]
-    [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
+    [ProducesResponseType(
+        typeof(ResourceCreatedResponse),
+        StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> Create(
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<ResourceCreatedResponse>> Create(
         [FromBody] CreateOrderRequest request,
         CancellationToken cancellationToken)
     {
-        var orderId = await Sender.Send(
-            new CreateOrderCommand(request.CustomerId, request.WarehouseId),
-            cancellationToken);
+        var command = new CreateOrderCommand(
+            request.CustomerId,
+            request.WarehouseId);
+
+        var orderId = await Sender.Send(command, cancellationToken);
 
         return CreatedAtAction(
             nameof(GetById),
             new { id = orderId },
-            new { id = orderId });
+            new ResourceCreatedResponse(orderId));
     }
 
     #endregion

@@ -5,6 +5,7 @@ using EnterpriseOrderManagementSystem.Application.Common.Models;
 using EnterpriseOrderManagementSystem.Application.DTOs.Products;
 using EnterpriseOrderManagementSystem.Application.Features.Products.Commands;
 using EnterpriseOrderManagementSystem.Application.Features.Products.Queries;
+using EnterpriseOrderManagementSystem.Domain.Aggregates.CustomerAggregate;
 using Microsoft.AspNetCore.Mvc;
 
 namespace EnterpriseOrderManagementSystem.API.Controllers;
@@ -21,10 +22,13 @@ public sealed class ProductsController : BaseApiController
 
     /// <summary>Creates a new product.</summary>
     [HttpPost]
-    [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
+    [ProducesResponseType(
+        typeof(ResourceCreatedResponse),
+        StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> Create(
+    public async Task<ActionResult<ResourceCreatedResponse>> Create(
         [FromBody] CreateProductRequest request,
         CancellationToken cancellationToken)
     {
@@ -35,14 +39,12 @@ public sealed class ProductsController : BaseApiController
             request.Price,
             request.Currency);
 
-        var productId = await Sender.Send(
-            command,
-            cancellationToken);
+        var productId = await Sender.Send(command, cancellationToken);
 
         return CreatedAtAction(
             nameof(GetById),
             new { id = productId },
-            new { id = productId });
+            new ResourceCreatedResponse(productId));
     }
 
     #endregion

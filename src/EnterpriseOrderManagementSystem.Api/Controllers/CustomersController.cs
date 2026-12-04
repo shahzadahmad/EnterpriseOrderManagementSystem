@@ -1,5 +1,6 @@
 ﻿using EnterpriseOrderManagementSystem.API.Contracts.Common;
 using EnterpriseOrderManagementSystem.API.Contracts.Customers;
+using EnterpriseOrderManagementSystem.API.Contracts.Responses.Common;
 using EnterpriseOrderManagementSystem.Application.Common.Models;
 using EnterpriseOrderManagementSystem.Application.DTOs.Customers;
 using EnterpriseOrderManagementSystem.Application.Features.Customers.Commands;
@@ -23,22 +24,34 @@ public sealed class CustomersController : BaseApiController
 
     /// <summary>Creates a new customer.</summary>
     [HttpPost]
-    [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
+    [ProducesResponseType(
+        typeof(ResourceCreatedResponse),
+        StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> Create(
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<ResourceCreatedResponse>> Create(
         [FromBody] CreateCustomerRequest request,
         CancellationToken cancellationToken)
     {
         var command = new CreateCustomerCommand(
-            request.FirstName, request.LastName, request.Email,
-            request.PhoneCountryCode, request.PhoneNationalNumber,
-            request.Street, request.City, request.State,
-            request.Country, request.PostalCode);
+            request.FirstName,
+            request.LastName,
+            request.Email,
+            request.PhoneCountryCode,
+            request.PhoneNationalNumber,
+            request.Street,
+            request.City,
+            request.State,
+            request.Country,
+            request.PostalCode);
 
         var customerId = await Sender.Send(command, cancellationToken);
 
         return CreatedAtAction(
-            nameof(GetById), new { id = customerId }, new { id = customerId });
+            nameof(GetById),
+            new { id = customerId },
+            new ResourceCreatedResponse(customerId));
     }
 
     #endregion
@@ -92,16 +105,24 @@ public sealed class CustomersController : BaseApiController
 
     /// <summary>Activates an existing customer.</summary>
     [HttpPatch("{id:guid}/activate")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(
+        typeof(OperationResponse),
+        StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> Activate(
+    public async Task<ActionResult<OperationResponse>> Activate(
         [FromRoute] Guid id,
         CancellationToken cancellationToken)
     {
-        var customerId = await Sender.Send(new ActivateCustomerCommand(id), cancellationToken);
-        return Ok(new { id = customerId, status = "Active" });
+        var customerId = await Sender.Send(
+            new ActivateCustomerCommand(id),
+            cancellationToken);
+
+        return Ok(new OperationResponse(
+            customerId,
+            "Customer activated successfully.",
+            "Active"));
     }
 
     #endregion
@@ -110,16 +131,24 @@ public sealed class CustomersController : BaseApiController
 
     /// <summary>Deactivates an existing customer.</summary>
     [HttpPatch("{id:guid}/deactivate")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(
+        typeof(OperationResponse),
+        StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> Deactivate(
+    public async Task<ActionResult<OperationResponse>> Deactivate(
         [FromRoute] Guid id,
         CancellationToken cancellationToken)
     {
-        var customerId = await Sender.Send(new DeactivateCustomerCommand(id), cancellationToken);
-        return Ok(new { id = customerId, status = "Inactive" });
+        var customerId = await Sender.Send(
+            new DeactivateCustomerCommand(id), 
+            cancellationToken);
+        
+        return Ok(new OperationResponse(
+            customerId,
+            "Customer deactivated successfully.",
+            "Inactive"));
     }
 
     #endregion

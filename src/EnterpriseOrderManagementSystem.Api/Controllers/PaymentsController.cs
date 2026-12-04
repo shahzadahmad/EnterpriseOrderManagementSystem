@@ -4,6 +4,7 @@ using EnterpriseOrderManagementSystem.Application.Common.Models;
 using EnterpriseOrderManagementSystem.Application.DTOs.Payments;
 using EnterpriseOrderManagementSystem.Application.Features.Payments.Commands;
 using EnterpriseOrderManagementSystem.Application.Features.Payments.Queries;
+using EnterpriseOrderManagementSystem.Domain.Aggregates.CustomerAggregate;
 using Microsoft.AspNetCore.Mvc;
 
 namespace EnterpriseOrderManagementSystem.API.Controllers;
@@ -22,27 +23,29 @@ public sealed class PaymentsController : BaseApiController
     /// Creates a payment for an existing order.
     /// </summary>
     [HttpPost]
-    [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
+    [ProducesResponseType(
+        typeof(ResourceCreatedResponse),
+        StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> Create(
+    public async Task<ActionResult<ResourceCreatedResponse>> Create(
         [FromBody] CreatePaymentRequest request,
         CancellationToken cancellationToken)
     {
-        var paymentId = await Sender.Send(
-            new CreatePaymentCommand(
+        var command = new CreatePaymentCommand(
                 request.OrderId,
                 request.Amount,
                 request.Currency,
                 request.PaymentMethod,
-                request.PaymentProvider),
-            cancellationToken);
+                request.PaymentProvider);
+
+        var paymentId = await Sender.Send(command, cancellationToken);
 
         return CreatedAtAction(
             nameof(GetById),
             new { id = paymentId },
-            new { id = paymentId });
+            new ResourceCreatedResponse(paymentId));
     }
 
     #endregion

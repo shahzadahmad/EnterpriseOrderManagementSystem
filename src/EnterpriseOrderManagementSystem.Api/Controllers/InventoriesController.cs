@@ -19,25 +19,28 @@ public sealed class InventoriesController : BaseApiController
 
     /// <summary>Creates inventory for a product in a warehouse.</summary>
     [HttpPost]
-    [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
+    [ProducesResponseType(
+        typeof(ResourceCreatedResponse),
+        StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> Create(
+    public async Task<ActionResult<ResourceCreatedResponse>> Create(
         [FromBody] CreateInventoryRequest request,
         CancellationToken cancellationToken)
     {
-        var inventoryId = await Sender.Send(
-            new CreateInventoryCommand(
-                request.ProductId,
-                request.WarehouseId,
-                request.ReorderLevel,
-                request.MaximumQuantity),
-            cancellationToken);
+        var command = new CreateInventoryCommand(
+            request.ProductId,
+            request.WarehouseId,
+            request.ReorderLevel,
+            request.MaximumQuantity);
+
+        var inventoryId = await Sender.Send(command, cancellationToken);
 
         return CreatedAtAction(
             nameof(GetById),
             new { id = inventoryId },
-            new { id = inventoryId });
+            new ResourceCreatedResponse(inventoryId));
     }
 
     /// <summary>Retrieves inventory, including its transactions.</summary>
