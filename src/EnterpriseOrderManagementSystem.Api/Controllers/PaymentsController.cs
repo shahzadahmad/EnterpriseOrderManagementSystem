@@ -1,4 +1,5 @@
-﻿using EnterpriseOrderManagementSystem.API.Contracts.Common;
+﻿using EnterpriseOrderManagementSystem.Api.Contracts.Responses.Common;
+using EnterpriseOrderManagementSystem.API.Contracts.Common;
 using EnterpriseOrderManagementSystem.API.Contracts.Payments;
 using EnterpriseOrderManagementSystem.Application.Common.Models;
 using EnterpriseOrderManagementSystem.Application.DTOs.Payments;
@@ -119,22 +120,24 @@ public sealed class PaymentsController : BaseApiController
     /// Authorizes a payment through the configured payment gateway.
     /// </summary>
     [HttpPost("{id:guid}/authorize")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(
+        typeof(ResourceOperationResponse),
+        StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> Authorize(
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]    
+    public async Task<ActionResult<ResourceOperationResponse>> Authorize(
         [FromRoute] Guid id,
         CancellationToken cancellationToken)
     {
         var paymentId = await Sender.Send(
             new AuthorizePaymentCommand(id),
             cancellationToken);
-
-        return Ok(new
-        {
-            id = paymentId,
-            message = "Payment authorization processed successfully."
-        });
+        
+        return Ok(new ResourceOperationResponse(
+            paymentId,
+            "Payment authorization processed successfully.",
+            "Authorized"));
     }
 
     #endregion
@@ -145,22 +148,24 @@ public sealed class PaymentsController : BaseApiController
     /// Captures an authorized payment through the payment gateway.
     /// </summary>
     [HttpPost("{id:guid}/capture")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(
+        typeof(ResourceOperationResponse),
+        StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> Capture(
+    public async Task<ActionResult<ResourceOperationResponse>> Capture(    
         [FromRoute] Guid id,
         CancellationToken cancellationToken)
     {
         var paymentId = await Sender.Send(
             new CapturePaymentCommand(id),
             cancellationToken);
-
-        return Ok(new
-        {
-            id = paymentId,
-            message = "Payment capture processed successfully."
-        });
+        
+        return Ok(new ResourceOperationResponse(
+            paymentId,
+            "Payment capture processed successfully.",
+            "Captured"));
     }
 
     #endregion
@@ -175,7 +180,7 @@ public sealed class PaymentsController : BaseApiController
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> Refund(
+    public async Task<ActionResult<ResourceOperationResponse>> Refund(    
         [FromRoute] Guid id,
         [FromBody] RefundPaymentRequest request,
         CancellationToken cancellationToken)
@@ -185,13 +190,12 @@ public sealed class PaymentsController : BaseApiController
                 id,
                 request.RefundAmount,
                 request.Reason),
-            cancellationToken);
+            cancellationToken);        
 
-        return Ok(new
-        {
-            id = paymentId,
-            message = "Payment refund processed successfully."
-        });
+        return Ok(new ResourceOperationResponse(
+            paymentId,
+            "Payment refund processed successfully.",
+            "Refunded"));
     }
 
     #endregion
@@ -206,20 +210,19 @@ public sealed class PaymentsController : BaseApiController
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> Cancel(
+    public async Task<ActionResult<ResourceOperationResponse>> Cancel(    
         [FromRoute] Guid id,
         [FromBody] CancelPaymentRequest request,
         CancellationToken cancellationToken)
     {
         var paymentId = await Sender.Send(
             new CancelPaymentCommand(id, request.Reason),
-            cancellationToken);
+            cancellationToken);        
 
-        return Ok(new
-        {
-            id = paymentId,
-            status = "Cancelled"
-        });
+        return Ok(new ResourceOperationResponse(
+            paymentId,
+            "Payment cancelled processed successfully.",
+            "Cancelled"));
     }
 
     #endregion

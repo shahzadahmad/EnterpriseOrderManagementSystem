@@ -1,11 +1,11 @@
 ﻿
+using EnterpriseOrderManagementSystem.Api.Contracts.Responses.Common;
 using EnterpriseOrderManagementSystem.API.Contracts.Common;
 using EnterpriseOrderManagementSystem.API.Contracts.Orders;
 using EnterpriseOrderManagementSystem.Application.Common.Models;
 using EnterpriseOrderManagementSystem.Application.DTOs.Orders;
 using EnterpriseOrderManagementSystem.Application.Features.Orders.Commands;
 using EnterpriseOrderManagementSystem.Application.Features.Orders.Queries;
-using EnterpriseOrderManagementSystem.Domain.Aggregates.CustomerAggregate;
 using Microsoft.AspNetCore.Mvc;
 
 namespace EnterpriseOrderManagementSystem.API.Controllers;
@@ -106,27 +106,28 @@ public sealed class OrdersController : BaseApiController
 
     /// <summary>Adds a product to a pending order.</summary>
     [HttpPost("{id:guid}/items")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(
+        typeof(ResourceOperationResponse),
+        StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> AddItem(
+    public async Task<ActionResult<ResourceOperationResponse>> AddItem(
         [FromRoute] Guid id,
         [FromBody] AddOrderItemRequest request,
         CancellationToken cancellationToken)
     {
-        var orderId = await Sender.Send(
-            new AddOrderItemCommand(
-                id,
-                request.ProductId,
-                request.Quantity),
-            cancellationToken);
+        var command = new AddOrderItemCommand(
+            id,
+            request.ProductId,
+            request.Quantity);
 
-        return Ok(new
-        {
-            id = orderId,
-            message = "Order item added successfully."
-        });
+        var orderId = await Sender.Send(command, cancellationToken);
+
+        return Ok(new ResourceOperationResponse(
+            orderId,
+            "Order item added successfully.",
+            null));
     }
 
     #endregion
@@ -135,7 +136,12 @@ public sealed class OrdersController : BaseApiController
 
     /// <summary>Confirms a pending order.</summary>
     [HttpPatch("{id:guid}/confirm")]
-    public async Task<IActionResult> Confirm(
+    [ProducesResponseType(
+        typeof(ResourceOperationResponse),
+        StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<ResourceOperationResponse>> Confirm(
         [FromRoute] Guid id,
         CancellationToken cancellationToken)
     {
@@ -143,7 +149,10 @@ public sealed class OrdersController : BaseApiController
             new ConfirmOrderCommand(id),
             cancellationToken);
 
-        return Ok(new { id = orderId, status = "Confirmed" });
+        return Ok(new ResourceOperationResponse(
+            orderId,
+            "Order confirmed successfully.",
+            "Confirmed"));
     }
 
     #endregion
@@ -152,7 +161,12 @@ public sealed class OrdersController : BaseApiController
 
     /// <summary>Cancels an order with a reason.</summary>
     [HttpPatch("{id:guid}/cancel")]
-    public async Task<IActionResult> Cancel(
+    [ProducesResponseType(
+        typeof(ResourceOperationResponse),
+        StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<ResourceOperationResponse>> Cancel(
         [FromRoute] Guid id,
         [FromBody] CancelOrderRequest request,
         CancellationToken cancellationToken)
@@ -161,7 +175,10 @@ public sealed class OrdersController : BaseApiController
             new CancelOrderCommand(id, request.Reason),
             cancellationToken);
 
-        return Ok(new { id = orderId, status = "Cancelled" });
+        return Ok(new ResourceOperationResponse(
+            orderId,
+            "Order cancelled successfully.",
+            "Cancelled"));
     }
 
     #endregion
@@ -170,7 +187,12 @@ public sealed class OrdersController : BaseApiController
 
     /// <summary>Marks a confirmed order as shipped.</summary>
     [HttpPatch("{id:guid}/ship")]
-    public async Task<IActionResult> Ship(
+    [ProducesResponseType(
+        typeof(ResourceOperationResponse),
+        StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<ResourceOperationResponse>> Ship(
         [FromRoute] Guid id,
         CancellationToken cancellationToken)
     {
@@ -178,7 +200,10 @@ public sealed class OrdersController : BaseApiController
             new ShipOrderCommand(id),
             cancellationToken);
 
-        return Ok(new { id = orderId, status = "Shipped" });
+        return Ok(new ResourceOperationResponse(
+            orderId,
+            "Order shipped successfully.",
+            "Shipped"));
     }
 
     #endregion
@@ -187,7 +212,12 @@ public sealed class OrdersController : BaseApiController
 
     /// <summary>Marks a shipped order as delivered.</summary>
     [HttpPatch("{id:guid}/deliver")]
-    public async Task<IActionResult> Deliver(
+    [ProducesResponseType(
+        typeof(ResourceOperationResponse),
+        StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<ResourceOperationResponse>> Deliver(
         [FromRoute] Guid id,
         CancellationToken cancellationToken)
     {
@@ -195,7 +225,10 @@ public sealed class OrdersController : BaseApiController
             new DeliverOrderCommand(id),
             cancellationToken);
 
-        return Ok(new { id = orderId, status = "Delivered" });
+        return Ok(new ResourceOperationResponse(
+            orderId,
+            "Order delivered successfully.",
+            "Delivered"));
     }
 
     #endregion

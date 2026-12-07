@@ -145,7 +145,7 @@ public sealed class CustomersControllerTests
 
         Assert.NotNull(body);
         Assert.Equal(customerId, body.Id);
-        Assert.Equal("Active", body.Status);
+        Assert.Equal("Activated", body.Status);
     }
 
     [Fact]
@@ -171,7 +171,7 @@ public sealed class CustomersControllerTests
 
         Assert.NotNull(body);
         Assert.Equal(customerId, body.Id);
-        Assert.Equal("Inactive", body.Status);
+        Assert.Equal("Deactivated", body.Status);
     }
 
 

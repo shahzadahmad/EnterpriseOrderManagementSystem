@@ -1,4 +1,5 @@
 ﻿
+using EnterpriseOrderManagementSystem.Api.Contracts.Responses.Common;
 using EnterpriseOrderManagementSystem.API.Contracts.Common;
 using EnterpriseOrderManagementSystem.API.Contracts.Products;
 using EnterpriseOrderManagementSystem.Application.Common.Models;
@@ -102,10 +103,13 @@ public sealed class ProductsController : BaseApiController
 
     /// <summary>Updates a product's name and description.</summary>
     [HttpPut("{id:guid}")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(
+        typeof(ResourceOperationResponse),
+        StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> Update(
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<ResourceOperationResponse>> Update(
         [FromRoute] Guid id,
         [FromBody] UpdateProductRequest request,
         CancellationToken cancellationToken)
@@ -117,11 +121,10 @@ public sealed class ProductsController : BaseApiController
                 request.Description),
             cancellationToken);
 
-        return Ok(new
-        {
-            id = productId,
-            message = "Product details updated successfully."
-        });
+        return Ok(new ResourceOperationResponse(
+           productId,
+           "Product details updated successfully.",
+           "Product Updated"));
     }
 
     #endregion
@@ -130,10 +133,13 @@ public sealed class ProductsController : BaseApiController
 
     /// <summary>Changes a product's price and currency.</summary>
     [HttpPatch("{id:guid}/price")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(
+        typeof(ResourceOperationResponse),
+        StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> ChangePrice(
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<ResourceOperationResponse>> ChangePrice(    
         [FromRoute] Guid id,
         [FromBody] ChangeProductPriceRequest request,
         CancellationToken cancellationToken)
@@ -144,12 +150,11 @@ public sealed class ProductsController : BaseApiController
                 request.Price,
                 request.Currency),
             cancellationToken);
-
-        return Ok(new
-        {
-            id = productId,
-            message = "Product price changed successfully."
-        });
+        
+        return Ok(new ResourceOperationResponse(
+            productId,
+            "Product price changed successfully.",
+            "Price Updated"));
     }
 
     #endregion
@@ -158,23 +163,24 @@ public sealed class ProductsController : BaseApiController
 
     /// <summary>Activates an existing product.</summary>
     [HttpPatch("{id:guid}/activate")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(
+        typeof(ResourceOperationResponse),
+        StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> Activate(
+    public async Task<ActionResult<ResourceOperationResponse>> Activate(
         [FromRoute] Guid id,
         CancellationToken cancellationToken)
     {
         var productId = await Sender.Send(
             new ActivateProductCommand(id),
             cancellationToken);
-
-        return Ok(new
-        {
-            id = productId,
-            status = "Active"
-        });
+        
+        return Ok(new ResourceOperationResponse(
+            productId,
+            "Product activated successfully.",
+            "Product Activated"));
     }
 
     #endregion
@@ -183,23 +189,24 @@ public sealed class ProductsController : BaseApiController
 
     /// <summary>Deactivates an existing product.</summary>
     [HttpPatch("{id:guid}/deactivate")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(
+        typeof(ResourceOperationResponse),
+        StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> Deactivate(
+    public async Task<ActionResult<ResourceOperationResponse>> Deactivate(
         [FromRoute] Guid id,
         CancellationToken cancellationToken)
     {
         var productId = await Sender.Send(
             new DeactivateProductCommand(id),
             cancellationToken);
-
-        return Ok(new
-        {
-            id = productId,
-            status = "Inactive"
-        });
+        
+        return Ok(new ResourceOperationResponse(
+            productId,
+            "Product deactivated successfully.",
+            "Product Deactivated"));
     }
 
     #endregion
@@ -208,10 +215,13 @@ public sealed class ProductsController : BaseApiController
 
     /// <summary>Discontinues an existing product.</summary>
     [HttpPatch("{id:guid}/discontinue")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(
+        typeof(ResourceOperationResponse),
+        StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> Discontinue(
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<ResourceOperationResponse>> Discontinue(
         [FromRoute] Guid id,
         CancellationToken cancellationToken)
     {
@@ -219,11 +229,10 @@ public sealed class ProductsController : BaseApiController
             new DiscontinueProductCommand(id),
             cancellationToken);
 
-        return Ok(new
-        {
-            id = productId,
-            status = "Discontinued"
-        });
+        return Ok(new ResourceOperationResponse(
+            productId,
+            "Product discontinued successfully.",
+            "Product Discontinued"));
     }
 
     #endregion

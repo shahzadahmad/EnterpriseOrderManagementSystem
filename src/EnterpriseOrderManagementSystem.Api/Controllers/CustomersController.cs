@@ -1,6 +1,6 @@
-﻿using EnterpriseOrderManagementSystem.API.Contracts.Common;
+﻿using EnterpriseOrderManagementSystem.Api.Contracts.Responses.Common;
+using EnterpriseOrderManagementSystem.API.Contracts.Common;
 using EnterpriseOrderManagementSystem.API.Contracts.Customers;
-using EnterpriseOrderManagementSystem.API.Contracts.Responses.Common;
 using EnterpriseOrderManagementSystem.Application.Common.Models;
 using EnterpriseOrderManagementSystem.Application.DTOs.Customers;
 using EnterpriseOrderManagementSystem.Application.Features.Customers.Commands;
@@ -106,12 +106,12 @@ public sealed class CustomersController : BaseApiController
     /// <summary>Activates an existing customer.</summary>
     [HttpPatch("{id:guid}/activate")]
     [ProducesResponseType(
-        typeof(OperationResponse),
+        typeof(ResourceOperationResponse),
         StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<ActionResult<OperationResponse>> Activate(
+    public async Task<ActionResult<ResourceOperationResponse>> Activate(
         [FromRoute] Guid id,
         CancellationToken cancellationToken)
     {
@@ -119,10 +119,10 @@ public sealed class CustomersController : BaseApiController
             new ActivateCustomerCommand(id),
             cancellationToken);
 
-        return Ok(new OperationResponse(
+        return Ok(new ResourceOperationResponse(
             customerId,
             "Customer activated successfully.",
-            "Active"));
+            "Activated"));
     }
 
     #endregion
@@ -132,12 +132,12 @@ public sealed class CustomersController : BaseApiController
     /// <summary>Deactivates an existing customer.</summary>
     [HttpPatch("{id:guid}/deactivate")]
     [ProducesResponseType(
-        typeof(OperationResponse),
+        typeof(ResourceOperationResponse),
         StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<ActionResult<OperationResponse>> Deactivate(
+    public async Task<ActionResult<ResourceOperationResponse>> Deactivate(
         [FromRoute] Guid id,
         CancellationToken cancellationToken)
     {
@@ -145,10 +145,10 @@ public sealed class CustomersController : BaseApiController
             new DeactivateCustomerCommand(id), 
             cancellationToken);
         
-        return Ok(new OperationResponse(
+        return Ok(new ResourceOperationResponse(
             customerId,
             "Customer deactivated successfully.",
-            "Inactive"));
+            "Deactivated"));
     }
 
     #endregion

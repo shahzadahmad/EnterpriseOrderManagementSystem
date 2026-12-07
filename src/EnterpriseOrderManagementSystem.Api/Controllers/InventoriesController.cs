@@ -1,10 +1,12 @@
 ﻿
+using EnterpriseOrderManagementSystem.Api.Contracts.Responses.Common;
 using EnterpriseOrderManagementSystem.API.Contracts.Common;
 using EnterpriseOrderManagementSystem.API.Contracts.Inventory;
 using EnterpriseOrderManagementSystem.Application.Common.Models;
 using EnterpriseOrderManagementSystem.Application.DTOs.Inventory;
 using EnterpriseOrderManagementSystem.Application.Features.Inventory.Commands;
 using EnterpriseOrderManagementSystem.Application.Features.Inventory.Queries;
+using EnterpriseOrderManagementSystem.Domain.Aggregates.CustomerAggregate;
 using Microsoft.AspNetCore.Mvc;
 
 namespace EnterpriseOrderManagementSystem.API.Controllers;
@@ -94,7 +96,13 @@ public sealed class InventoriesController : BaseApiController
 
     /// <summary>Receives stock into inventory.</summary>
     [HttpPost("{id:guid}/receive")]
-    public async Task<IActionResult> ReceiveStock(
+    [ProducesResponseType(
+        typeof(ResourceOperationResponse),
+        StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<ResourceOperationResponse>> ReceiveStock(    
         [FromRoute] Guid id,
         [FromBody] StockMovementRequest request,
         CancellationToken cancellationToken)
@@ -106,17 +114,22 @@ public sealed class InventoriesController : BaseApiController
                 request.Reference,
                 request.Reason),
             cancellationToken);
-
-        return Ok(new
-        {
-            id = inventoryId,
-            message = "Stock received successfully."
-        });
+        
+        return Ok(new ResourceOperationResponse(
+            inventoryId,
+            "Stock received successfully.",
+            "Received"));
     }
 
     /// <summary>Reserves available stock.</summary>
     [HttpPost("{id:guid}/reserve")]
-    public async Task<IActionResult> ReserveStock(
+    [ProducesResponseType(
+        typeof(ResourceOperationResponse),
+        StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<ResourceOperationResponse>> ReserveStock(
         [FromRoute] Guid id,
         [FromBody] StockMovementRequest request,
         CancellationToken cancellationToken)
@@ -128,17 +141,22 @@ public sealed class InventoriesController : BaseApiController
                 request.Reference,
                 request.Reason),
             cancellationToken);
-
-        return Ok(new
-        {
-            id = inventoryId,
-            message = "Stock reserved successfully."
-        });
+        
+        return Ok(new ResourceOperationResponse(
+            inventoryId,
+            "Stock reserved successfully.",
+            "Reserved"));
     }
 
     /// <summary>Releases previously reserved stock.</summary>
     [HttpPost("{id:guid}/release")]
-    public async Task<IActionResult> ReleaseReservedStock(
+    [ProducesResponseType(
+        typeof(ResourceOperationResponse),
+        StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<ResourceOperationResponse>> ReleaseReservedStock(    
         [FromRoute] Guid id,
         [FromBody] StockMovementRequest request,
         CancellationToken cancellationToken)
@@ -151,16 +169,21 @@ public sealed class InventoriesController : BaseApiController
                 request.Reason),
             cancellationToken);
 
-        return Ok(new
-        {
-            id = inventoryId,
-            message = "Reserved stock released successfully."
-        });
+        return Ok(new ResourceOperationResponse(
+            inventoryId,
+            "Reserved stock released successfully.",
+            "Released"));
     }
 
     /// <summary>Commits a stock reservation.</summary>
     [HttpPost("{id:guid}/commit")]
-    public async Task<IActionResult> CommitReservation(
+    [ProducesResponseType(
+        typeof(ResourceOperationResponse),
+        StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<ResourceOperationResponse>> CommitReservation(
         [FromRoute] Guid id,
         [FromBody] StockMovementRequest request,
         CancellationToken cancellationToken)
@@ -173,16 +196,21 @@ public sealed class InventoriesController : BaseApiController
                 request.Reason),
             cancellationToken);
 
-        return Ok(new
-        {
-            id = inventoryId,
-            message = "Stock reservation committed successfully."
-        });
+        return Ok(new ResourceOperationResponse(
+            inventoryId,
+            "Stock reservation committed successfully.",
+            "Committed"));
     }
 
     /// <summary>Adjusts the available stock quantity.</summary>
     [HttpPatch("{id:guid}/adjust")]
-    public async Task<IActionResult> AdjustStock(
+    [ProducesResponseType(
+        typeof(ResourceOperationResponse),
+        StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<ResourceOperationResponse>> AdjustStock(    
         [FromRoute] Guid id,
         [FromBody] AdjustStockRequest request,
         CancellationToken cancellationToken)
@@ -194,17 +222,22 @@ public sealed class InventoriesController : BaseApiController
                 request.Reference,
                 request.Reason),
             cancellationToken);
-
-        return Ok(new
-        {
-            id = inventoryId,
-            message = "Inventory stock adjusted successfully."
-        });
+        
+        return Ok(new ResourceOperationResponse(
+            inventoryId,
+            "Inventory stock adjusted successfully.",
+            "Adjusted"));
     }
 
     /// <summary>Discontinues an inventory record.</summary>
     [HttpPatch("{id:guid}/discontinue")]
-    public async Task<IActionResult> Discontinue(
+    [ProducesResponseType(
+        typeof(ResourceOperationResponse),
+        StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<ResourceOperationResponse>> Discontinue(    
         [FromRoute] Guid id,
         [FromBody] DiscontinueInventoryRequest request,
         CancellationToken cancellationToken)
@@ -212,28 +245,32 @@ public sealed class InventoriesController : BaseApiController
         var inventoryId = await Sender.Send(
             new DiscontinueInventoryCommand(id, request.Reason),
             cancellationToken);
-
-        return Ok(new
-        {
-            id = inventoryId,
-            status = "Discontinued"
-        });
+        
+        return Ok(new ResourceOperationResponse(
+            inventoryId,
+            "Inventory stock discontinued successfully.",
+            "Discontinued"));
     }
 
     /// <summary>Reactivates a discontinued inventory record.</summary>
     [HttpPatch("{id:guid}/reactivate")]
-    public async Task<IActionResult> Reactivate(
+    [ProducesResponseType(
+        typeof(ResourceOperationResponse),
+        StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<ResourceOperationResponse>> Reactivate(    
         [FromRoute] Guid id,
         CancellationToken cancellationToken)
     {
         var inventoryId = await Sender.Send(
             new ReactivateInventoryCommand(id),
             cancellationToken);
-
-        return Ok(new
-        {
-            id = inventoryId,
-            message = "Inventory reactivated successfully."
-        });
+        
+        return Ok(new ResourceOperationResponse(
+            inventoryId,
+            "Inventory stock reactivated successfully.",
+            "Reactivated"));
     }
 }
