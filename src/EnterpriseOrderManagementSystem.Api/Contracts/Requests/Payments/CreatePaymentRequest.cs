@@ -1,7 +1,7 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using EnterpriseOrderManagementSystem.Domain.Enums;
 
-namespace EnterpriseOrderManagementSystem.API.Contracts.Payments;
+namespace EnterpriseOrderManagementSystem.Api.Contracts.Requests.Payments;
 
 public sealed record CreatePaymentRequest
 {

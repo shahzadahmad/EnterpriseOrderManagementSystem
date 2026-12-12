@@ -1,9 +1,10 @@
 ﻿
+using EnterpriseOrderManagementSystem.Api.Contracts.Mappings;
+using EnterpriseOrderManagementSystem.Api.Contracts.Requests.Orders;
 using EnterpriseOrderManagementSystem.Api.Contracts.Responses.Common;
+using EnterpriseOrderManagementSystem.Api.Contracts.Responses.Orders;
 using EnterpriseOrderManagementSystem.API.Contracts.Common;
-using EnterpriseOrderManagementSystem.API.Contracts.Orders;
 using EnterpriseOrderManagementSystem.Application.Common.Models;
-using EnterpriseOrderManagementSystem.Application.DTOs.Orders;
 using EnterpriseOrderManagementSystem.Application.Features.Orders.Commands;
 using EnterpriseOrderManagementSystem.Application.Features.Orders.Queries;
 using Microsoft.AspNetCore.Mvc;
@@ -49,9 +50,11 @@ public sealed class OrdersController : BaseApiController
 
     /// <summary>Retrieves an order, including its items.</summary>
     [HttpGet("{id:guid}")]
-    [ProducesResponseType(typeof(OrderDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(
+        typeof(OrderResponse), 
+        StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<OrderDto>> GetById(
+    public async Task<ActionResult<OrderResponse>> GetById(
         [FromRoute] Guid id,
         CancellationToken cancellationToken)
     {
@@ -64,7 +67,7 @@ public sealed class OrdersController : BaseApiController
             return NotFound();
         }
 
-        return Ok(order);
+        return Ok(order.ToResponse());
     }
 
     #endregion
@@ -74,10 +77,10 @@ public sealed class OrdersController : BaseApiController
     /// <summary>Retrieves orders using pagination.</summary>
     [HttpGet]
     [ProducesResponseType(
-        typeof(PaginatedResult<OrderDto>),
+        typeof(PagedResponse<OrderSummaryResponse>),
         StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<ActionResult<PaginatedResult<OrderDto>>> GetAll(
+    public async Task<ActionResult<PagedResponse<OrderSummaryResponse>>> GetAll(
         [FromQuery] PaginationQuery pagination,
         CancellationToken cancellationToken = default)
     {
@@ -97,7 +100,7 @@ public sealed class OrdersController : BaseApiController
             new GetOrdersQuery(request),
             cancellationToken);
 
-        return Ok(result);
+        return Ok(result.ToPagedResponse(x => x.ToSummaryResponse()));
     }
 
     #endregion

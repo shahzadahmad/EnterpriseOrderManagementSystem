@@ -1,12 +1,12 @@
 ﻿
+using EnterpriseOrderManagementSystem.Api.Contracts.Mappings;
+using EnterpriseOrderManagementSystem.Api.Contracts.Requests.Inventory;
 using EnterpriseOrderManagementSystem.Api.Contracts.Responses.Common;
+using EnterpriseOrderManagementSystem.Api.Contracts.Responses.Inventory;
 using EnterpriseOrderManagementSystem.API.Contracts.Common;
-using EnterpriseOrderManagementSystem.API.Contracts.Inventory;
 using EnterpriseOrderManagementSystem.Application.Common.Models;
-using EnterpriseOrderManagementSystem.Application.DTOs.Inventory;
 using EnterpriseOrderManagementSystem.Application.Features.Inventory.Commands;
 using EnterpriseOrderManagementSystem.Application.Features.Inventory.Queries;
-using EnterpriseOrderManagementSystem.Domain.Aggregates.CustomerAggregate;
 using Microsoft.AspNetCore.Mvc;
 
 namespace EnterpriseOrderManagementSystem.API.Controllers;
@@ -47,9 +47,11 @@ public sealed class InventoriesController : BaseApiController
 
     /// <summary>Retrieves inventory, including its transactions.</summary>
     [HttpGet("{id:guid}")]
-    [ProducesResponseType(typeof(InventoryDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(
+        typeof(InventoryResponse), 
+        StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<InventoryDto>> GetById(
+    public async Task<ActionResult<InventoryResponse>> GetById(
         [FromRoute] Guid id,
         CancellationToken cancellationToken)
     {
@@ -62,16 +64,16 @@ public sealed class InventoriesController : BaseApiController
             return NotFound();
         }
 
-        return Ok(inventory);
+        return Ok(inventory.ToResponse());
     }
 
     /// <summary>Retrieves inventory using pagination.</summary>
     [HttpGet]
     [ProducesResponseType(
-        typeof(PaginatedResult<InventoryDto>),
+        typeof(PaginatedResult<InventoryResponse>),
         StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<ActionResult<PaginatedResult<InventoryDto>>> GetAll(
+    public async Task<ActionResult<PagedResponse<InventoryResponse>>> GetAll(
        [FromQuery] PaginationQuery pagination,
         CancellationToken cancellationToken = default)
     {
@@ -91,7 +93,7 @@ public sealed class InventoriesController : BaseApiController
             new GetInventoriesQuery(request),
             cancellationToken);
 
-        return Ok(result);
+        return Ok(result.ToPagedResponse(x => x.ToResponse()));
     }
 
     /// <summary>Receives stock into inventory.</summary>

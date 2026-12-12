@@ -1,7 +1,6 @@
-﻿
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 
-namespace EnterpriseOrderManagementSystem.API.Contracts.Products;
+namespace EnterpriseOrderManagementSystem.Api.Contracts.Requests.Products;
 
 public sealed record UpdateProductRequest
 {

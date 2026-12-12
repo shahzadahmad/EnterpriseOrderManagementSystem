@@ -8,6 +8,8 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using System.Net;
 using System.Net.Http.Json;
 using Moq;
+using EnterpriseOrderManagementSystem.Api.Contracts.Responses.Orders;
+using EnterpriseOrderManagementSystem.Api.Contracts.Responses.Common;
 
 namespace EnterpriseOrderManagementSystem.Api.Tests;
 
@@ -129,13 +131,14 @@ public sealed class OrdersControllerTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
         var result = await response.Content
-            .ReadFromJsonAsync<OrderDto>();
+            .ReadFromJsonAsync<OrderResponse>();
 
         Assert.NotNull(result);
         Assert.Equal(orderId, result.Id);
         Assert.Equal(customerId, result.CustomerId);
+        Assert.Equal(warehouseId, result.WarehouseId);
         Assert.Equal("ORD-TEST-001", result.OrderNumber);
-        Assert.Equal(OrderStatus.Pending, result.Status);
+        Assert.Equal("Pending", result.Status);
         Assert.Empty(result.Items);
     }
 
@@ -191,7 +194,7 @@ public sealed class OrdersControllerTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
         var body = await response.Content
-            .ReadFromJsonAsync<PaginatedResult<OrderDto>>();
+            .ReadFromJsonAsync<PagedResponse<OrderResponse>>();
 
         Assert.NotNull(body);
         Assert.Equal(1, body.PageNumber);

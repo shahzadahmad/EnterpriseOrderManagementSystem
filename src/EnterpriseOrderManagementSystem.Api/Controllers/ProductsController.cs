@@ -1,12 +1,12 @@
 ﻿
+using EnterpriseOrderManagementSystem.Api.Contracts.Mappings;
+using EnterpriseOrderManagementSystem.Api.Contracts.Requests.Products;
 using EnterpriseOrderManagementSystem.Api.Contracts.Responses.Common;
+using EnterpriseOrderManagementSystem.Api.Contracts.Responses.Products;
 using EnterpriseOrderManagementSystem.API.Contracts.Common;
-using EnterpriseOrderManagementSystem.API.Contracts.Products;
 using EnterpriseOrderManagementSystem.Application.Common.Models;
-using EnterpriseOrderManagementSystem.Application.DTOs.Products;
 using EnterpriseOrderManagementSystem.Application.Features.Products.Commands;
 using EnterpriseOrderManagementSystem.Application.Features.Products.Queries;
-using EnterpriseOrderManagementSystem.Domain.Aggregates.CustomerAggregate;
 using Microsoft.AspNetCore.Mvc;
 
 namespace EnterpriseOrderManagementSystem.API.Controllers;
@@ -54,9 +54,11 @@ public sealed class ProductsController : BaseApiController
 
     /// <summary>Retrieves a product by its identifier.</summary>
     [HttpGet("{id:guid}")]
-    [ProducesResponseType(typeof(ProductDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(
+        typeof(ProductResponse),
+        StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<ProductDto>> GetById(
+    public async Task<ActionResult<ProductResponse>> GetById(
         [FromRoute] Guid id,
         CancellationToken cancellationToken)
     {
@@ -69,7 +71,7 @@ public sealed class ProductsController : BaseApiController
             return NotFound();
         }
 
-        return Ok(product);
+        return Ok(product.ToResponse());
     }
 
     #endregion
@@ -79,10 +81,10 @@ public sealed class ProductsController : BaseApiController
     /// <summary>Retrieves products using pagination.</summary>
     [HttpGet]
     [ProducesResponseType(
-    typeof(PaginatedResult<ProductDto>),
-    StatusCodes.Status200OK)]
+        typeof(PaginatedResult<ProductResponse>),
+        StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<ActionResult<PaginatedResult<ProductDto>>> GetAll(
+    public async Task<ActionResult<PagedResponse<ProductResponse>>> GetAll(
     [FromQuery] PaginationQuery pagination,
     CancellationToken cancellationToken = default)
     {
@@ -94,7 +96,7 @@ public sealed class ProductsController : BaseApiController
             new GetProductsQuery(request),
             cancellationToken);
 
-        return Ok(result);
+        return Ok(result.ToPagedResponse(x => x.ToResponse()));
     }
 
     #endregion
@@ -139,7 +141,7 @@ public sealed class ProductsController : BaseApiController
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<ActionResult<ResourceOperationResponse>> ChangePrice(    
+    public async Task<ActionResult<ResourceOperationResponse>> ChangePrice(
         [FromRoute] Guid id,
         [FromBody] ChangeProductPriceRequest request,
         CancellationToken cancellationToken)
@@ -150,7 +152,7 @@ public sealed class ProductsController : BaseApiController
                 request.Price,
                 request.Currency),
             cancellationToken);
-        
+
         return Ok(new ResourceOperationResponse(
             productId,
             "Product price changed successfully.",
@@ -176,7 +178,7 @@ public sealed class ProductsController : BaseApiController
         var productId = await Sender.Send(
             new ActivateProductCommand(id),
             cancellationToken);
-        
+
         return Ok(new ResourceOperationResponse(
             productId,
             "Product activated successfully.",
@@ -202,7 +204,7 @@ public sealed class ProductsController : BaseApiController
         var productId = await Sender.Send(
             new DeactivateProductCommand(id),
             cancellationToken);
-        
+
         return Ok(new ResourceOperationResponse(
             productId,
             "Product deactivated successfully.",

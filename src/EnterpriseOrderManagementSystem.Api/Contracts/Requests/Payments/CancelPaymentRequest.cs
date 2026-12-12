@@ -1,6 +1,6 @@
 ﻿using System.ComponentModel.DataAnnotations;
 
-namespace EnterpriseOrderManagementSystem.API.Contracts.Payments;
+namespace EnterpriseOrderManagementSystem.Api.Contracts.Requests.Payments;
 
 public sealed record CancelPaymentRequest
 {

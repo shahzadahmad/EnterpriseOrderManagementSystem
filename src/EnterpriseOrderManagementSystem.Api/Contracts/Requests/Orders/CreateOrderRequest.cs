@@ -1,7 +1,6 @@
-﻿
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 
-namespace EnterpriseOrderManagementSystem.API.Contracts.Orders;
+namespace EnterpriseOrderManagementSystem.Api.Contracts.Requests.Orders;
 
 public sealed record CreateOrderRequest
 {

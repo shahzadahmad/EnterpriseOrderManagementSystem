@@ -1,5 +1,4 @@
-﻿
-namespace EnterpriseOrderManagementSystem.API.Contracts.Inventory;
+﻿namespace EnterpriseOrderManagementSystem.Api.Contracts.Requests.Inventory;
 
 public sealed record AdjustStockRequest(
     int NewAvailableQuantity,

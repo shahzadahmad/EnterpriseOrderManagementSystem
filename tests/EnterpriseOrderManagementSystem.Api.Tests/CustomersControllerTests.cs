@@ -1,4 +1,6 @@
 ﻿
+using EnterpriseOrderManagementSystem.Api.Contracts.Responses.Common;
+using EnterpriseOrderManagementSystem.Api.Contracts.Responses.Customers;
 using EnterpriseOrderManagementSystem.Application.Common.Models;
 using EnterpriseOrderManagementSystem.Application.DTOs.Customers;
 using EnterpriseOrderManagementSystem.Application.Features.Customers.Commands;
@@ -211,13 +213,14 @@ public sealed class CustomersControllerTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
         var result =
-            await response.Content.ReadFromJsonAsync<CustomerDto>();
+            await response.Content.ReadFromJsonAsync<CustomerResponse>();
 
         Assert.NotNull(result);
         Assert.Equal(customerId, result.Id);
         Assert.Equal("Ali", result.FirstName);
+        Assert.Equal("Khan", result.LastName);
         Assert.Equal("ali.khan@example.com", result.Email);
-        Assert.Equal(CustomerStatus.Active, result.Status);
+        Assert.Equal("Active", result.Status);
     }
 
     [Fact]
@@ -277,7 +280,7 @@ public sealed class CustomersControllerTests
 
         var body =
             await response.Content.ReadFromJsonAsync<
-                PaginatedResult<CustomerDto>>();
+                PagedResponse<CustomerResponse>>();
 
         Assert.NotNull(body);
         Assert.Equal(1, body.PageNumber);

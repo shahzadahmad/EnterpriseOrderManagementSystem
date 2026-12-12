@@ -1,8 +1,9 @@
-﻿using EnterpriseOrderManagementSystem.Api.Contracts.Responses.Common;
+﻿using EnterpriseOrderManagementSystem.Api.Contracts.Mappings;
+using EnterpriseOrderManagementSystem.Api.Contracts.Requests.Customers;
+using EnterpriseOrderManagementSystem.Api.Contracts.Responses.Common;
+using EnterpriseOrderManagementSystem.Api.Contracts.Responses.Customers;
 using EnterpriseOrderManagementSystem.API.Contracts.Common;
-using EnterpriseOrderManagementSystem.API.Contracts.Customers;
 using EnterpriseOrderManagementSystem.Application.Common.Models;
-using EnterpriseOrderManagementSystem.Application.DTOs.Customers;
 using EnterpriseOrderManagementSystem.Application.Features.Customers.Commands;
 using EnterpriseOrderManagementSystem.Application.Features.Customers.Queries;
 using Microsoft.AspNetCore.Mvc;
@@ -60,20 +61,22 @@ public sealed class CustomersController : BaseApiController
 
     /// <summary>Retrieves a customer by its identifier.</summary>
     [HttpGet("{id:guid}")]
-    [ProducesResponseType(typeof(CustomerDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(
+        typeof(CustomerResponse),
+        StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<CustomerDto>> GetById(
+    public async Task<ActionResult<CustomerResponse>> GetById(
         [FromRoute] Guid id,
         CancellationToken cancellationToken)
     {
         var customer = await Sender.Send(
-            new GetCustomerByIdQuery(id), 
+            new GetCustomerByIdQuery(id),
             cancellationToken);
 
-        if (customer is null) 
+        if (customer is null)
             return NotFound();
 
-        return Ok(customer);
+        return Ok(customer.ToResponse());
     }
 
     #endregion
@@ -82,10 +85,12 @@ public sealed class CustomersController : BaseApiController
 
     /// <summary>Retrieves customers using page number and page size.</summary>
     [HttpGet]
-    [ProducesResponseType(typeof(PaginatedResult<CustomerDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(
+        typeof(PaginatedResult<CustomerResponse>),
+        StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<ActionResult<PaginatedResult<CustomerDto>>> GetAll(
-        [FromQuery] PaginationQuery pagination,   
+    public async Task<ActionResult<PagedResponse<CustomerResponse>>> GetAll(
+        [FromQuery] PaginationQuery pagination,
         CancellationToken cancellationToken = default)
     {
         var request = new PaginationRequest(
@@ -96,7 +101,7 @@ public sealed class CustomersController : BaseApiController
             new GetCustomersQuery(request),
             cancellationToken);
 
-        return Ok(result);
+        return Ok(result.ToPagedResponse(x => x.ToResponse()));
     }
 
     #endregion
@@ -142,9 +147,9 @@ public sealed class CustomersController : BaseApiController
         CancellationToken cancellationToken)
     {
         var customerId = await Sender.Send(
-            new DeactivateCustomerCommand(id), 
+            new DeactivateCustomerCommand(id),
             cancellationToken);
-        
+
         return Ok(new ResourceOperationResponse(
             customerId,
             "Customer deactivated successfully.",

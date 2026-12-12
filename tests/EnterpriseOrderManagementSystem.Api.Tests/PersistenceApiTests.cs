@@ -357,7 +357,7 @@ public sealed class PersistenceApiTests
             order.GetProperty("items").EnumerateArray());
     }
 
-    [Fact]
+    [Fact]    
     public async Task Order_Cancel_ShouldPersistReasonAndTimestamp()
     {
         // Arrange: create a warehouse.
@@ -382,9 +382,7 @@ public sealed class PersistenceApiTests
             "/api/Customers",
             customerRequest);
 
-        Assert.Equal(
-            HttpStatusCode.Created,
-            customerResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, customerResponse.StatusCode);
 
         using var customerJson = JsonDocument.Parse(
             await customerResponse.Content.ReadAsStringAsync());
@@ -402,9 +400,7 @@ public sealed class PersistenceApiTests
                 WarehouseId = warehouseId
             });
 
-        Assert.Equal(
-            HttpStatusCode.Created,
-            createOrderResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, createOrderResponse.StatusCode);
 
         using var orderJson = JsonDocument.Parse(
             await createOrderResponse.Content.ReadAsStringAsync());
@@ -420,17 +416,13 @@ public sealed class PersistenceApiTests
             $"/api/Orders/{orderId}/cancel",
             new { Reason = reason });
 
-        Assert.Equal(
-            HttpStatusCode.OK,
-            cancelResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, cancelResponse.StatusCode);
 
-        // Act: retrieve the order in a separate API request.
+        // Retrieve the order in a separate API request.
         var getResponse = await _client.GetAsync(
             $"/api/Orders/{orderId}");
 
-        Assert.Equal(
-            HttpStatusCode.OK,
-            getResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, getResponse.StatusCode);
 
         using var retrievedJson = JsonDocument.Parse(
             await getResponse.Content.ReadAsStringAsync());
@@ -442,9 +434,10 @@ public sealed class PersistenceApiTests
             orderId,
             order.GetProperty("id").GetGuid());
 
+        // Status is now serialized as a string in the API response.
         Assert.Equal(
-            (int)OrderStatus.Cancelled,
-            order.GetProperty("status").GetInt32());
+            "Cancelled",
+            order.GetProperty("status").GetString());
 
         Assert.Equal(
             reason,
@@ -584,8 +577,8 @@ public sealed class PersistenceApiTests
             $"/api/Orders/{orderId}");
 
         Assert.Equal(
-            (int)OrderStatus.Confirmed,
-            confirmedOrder.GetProperty("status").GetInt32());
+            "Confirmed",
+            confirmedOrder.GetProperty("status").GetString());
 
         // ============================================
         // PAYMENT LIFECYCLE
@@ -638,8 +631,8 @@ public sealed class PersistenceApiTests
             $"/api/Payments/{paymentId}");
 
         Assert.Equal(
-            (int)PaymentStatus.Captured,
-            capturedPayment.GetProperty("status").GetInt32());
+            "Captured",
+            capturedPayment.GetProperty("status").GetString());
 
         // ============================================
         // SHIPPING LIFECYCLE
@@ -658,8 +651,8 @@ public sealed class PersistenceApiTests
             $"/api/Orders/{orderId}");
 
         Assert.Equal(
-            (int)OrderStatus.Shipped,
-            shippedOrder.GetProperty("status").GetInt32());
+            "Shipped",
+            shippedOrder.GetProperty("status").GetString());
 
         // ============================================
         // DELIVERY LIFECYCLE
@@ -677,8 +670,8 @@ public sealed class PersistenceApiTests
             $"/api/Orders/{orderId}");
 
         Assert.Equal(
-            (int)OrderStatus.Delivered,
-            deliveredOrder.GetProperty("status").GetInt32());
+            "Delivered",
+            deliveredOrder.GetProperty("status").GetString());
 
         Assert.Equal(
             orderId,

@@ -1,11 +1,12 @@
-﻿using EnterpriseOrderManagementSystem.Api.Contracts.Responses.Common;
+﻿using EnterpriseOrderManagementSystem.Api.Contracts.Mappings;
+using EnterpriseOrderManagementSystem.Api.Contracts.Requests.Payments;
+using EnterpriseOrderManagementSystem.Api.Contracts.Responses.Common;
+using EnterpriseOrderManagementSystem.Api.Contracts.Responses.Payments;
 using EnterpriseOrderManagementSystem.API.Contracts.Common;
-using EnterpriseOrderManagementSystem.API.Contracts.Payments;
 using EnterpriseOrderManagementSystem.Application.Common.Models;
 using EnterpriseOrderManagementSystem.Application.DTOs.Payments;
 using EnterpriseOrderManagementSystem.Application.Features.Payments.Commands;
 using EnterpriseOrderManagementSystem.Application.Features.Payments.Queries;
-using EnterpriseOrderManagementSystem.Domain.Aggregates.CustomerAggregate;
 using Microsoft.AspNetCore.Mvc;
 
 namespace EnterpriseOrderManagementSystem.API.Controllers;
@@ -58,10 +59,10 @@ public sealed class PaymentsController : BaseApiController
     /// </summary>
     [HttpGet("{id:guid}")]
     [ProducesResponseType(
-        typeof(PaymentDto),
+        typeof(PaymentResponse),
         StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<PaymentDto>> GetById(
+    public async Task<ActionResult<PaymentResponse>> GetById(
         [FromRoute] Guid id,
         CancellationToken cancellationToken)
     {
@@ -74,7 +75,7 @@ public sealed class PaymentsController : BaseApiController
             return NotFound();
         }
 
-        return Ok(payment);
+        return Ok(payment.ToResponse());
     }
 
     #endregion
@@ -86,10 +87,10 @@ public sealed class PaymentsController : BaseApiController
     /// </summary>
     [HttpGet]
     [ProducesResponseType(
-        typeof(PaginatedResult<PaymentDto>),
+        typeof(PagedResponse<PaymentSummaryResponse>),
         StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<ActionResult<PaginatedResult<PaymentDto>>> GetAll(
+    public async Task<ActionResult<PagedResponse<PaymentSummaryResponse>>> GetAll(
         [FromQuery] PaginationQuery pagination,
         CancellationToken cancellationToken = default)
     {
@@ -109,7 +110,7 @@ public sealed class PaymentsController : BaseApiController
             new GetPaymentsQuery(request),
             cancellationToken);
 
-        return Ok(result);
+        return Ok(result.ToPagedResponse(x => x.ToSummaryResponse()));
     }
 
     #endregion

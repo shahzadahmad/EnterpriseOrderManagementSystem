@@ -1,7 +1,6 @@
-﻿
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 
-namespace EnterpriseOrderManagementSystem.API.Contracts.Customers;
+namespace EnterpriseOrderManagementSystem.Api.Contracts.Requests.Customers;
 
 #region Create Customer Request
 
