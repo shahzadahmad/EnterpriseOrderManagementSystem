@@ -1,13 +1,19 @@
-﻿using EnterpriseOrderManagementSystem.Api.Common.Models;
+﻿
 using EnterpriseOrderManagementSystem.Application.Common.Exceptions;
 using EnterpriseOrderManagementSystem.Domain.Common.Exceptions;
 using FluentValidation;
-using System.Text.Json;
+using Microsoft.AspNetCore.Mvc;
 
 namespace EnterpriseOrderManagementSystem.Api.Middleware;
 
+/// <summary>
+/// Converts unhandled application and domain exceptions into
+/// standardized RFC 9457 Problem Details HTTP responses.
+/// </summary>
 public sealed class GlobalExceptionMiddleware
 {
+    private const string ProblemContentType = "application/problem+json";
+
     private readonly RequestDelegate _next;
     private readonly ILogger<GlobalExceptionMiddleware> _logger;
 
@@ -19,127 +25,199 @@ public sealed class GlobalExceptionMiddleware
         _logger = logger;
     }
 
-    public async Task InvokeAsync(
-        HttpContext context)
+    /// <summary>
+    /// Executes the next middleware and handles exceptions raised downstream.
+    /// </summary>
+    public async Task InvokeAsync(HttpContext context)
     {
         try
         {
             await _next(context);
         }
+        catch (OperationCanceledException)
+            when (context.RequestAborted.IsCancellationRequested)
+        {
+            // The client disconnected or cancelled the request.
+            // Do not attempt to write an error response to an aborted request.
+        }
         catch (Exception exception)
         {
-            await HandleExceptionAsync(
-                context,
-                exception);
+            if (context.Response.HasStarted)
+            {
+                _logger.LogError(
+                    exception,
+                    "An exception occurred after the HTTP response started. TraceId: {TraceId}",
+                    context.TraceIdentifier);
+
+                throw;
+            }
+
+            await HandleExceptionAsync(context, exception);
         }
     }
+
 
     private async Task HandleExceptionAsync(
         HttpContext context,
         Exception exception)
     {
-        var traceId = context.TraceIdentifier;
-
-        var response = exception switch
+        var problemDetails = exception switch
         {
             ValidationException validationException =>
-                CreateValidationResponse(
-                    validationException,
-                    traceId),
+                CreateValidationProblemDetails(context, validationException),
 
             NotFoundException =>
-                CreateResponse(
+                CreateProblemDetails(
+                    context,
                     StatusCodes.Status404NotFound,
+                    "Resource Not Found",
                     exception.Message,
-                    "NOT_FOUND",
-                    traceId),
+                    "NOT_FOUND"),
 
             ConflictException =>
-                CreateResponse(
+                CreateProblemDetails(
+                    context,
                     StatusCodes.Status409Conflict,
+                    "Conflict",
                     exception.Message,
-                    "CONFLICT",
-                    traceId),
+                    "CONFLICT"),
 
             BusinessRuleViolationException =>
-                CreateResponse(
+                CreateProblemDetails(
+                    context,
                     StatusCodes.Status400BadRequest,
+                    "Business Rule Violation",
                     exception.Message,
-                    "BUSINESS_RULE_VIOLATION",
-                    traceId),
+                    "BUSINESS_RULE_VIOLATION"),
 
             DomainException =>
-                CreateResponse(
+                CreateProblemDetails(
+                    context,
                     StatusCodes.Status400BadRequest,
+                    "Domain Error",
                     exception.Message,
-                    "DOMAIN_ERROR",
-                    traceId),
+                    "DOMAIN_ERROR"),
 
             ArgumentException =>
-                CreateResponse(
+                CreateProblemDetails(
+                    context,
                     StatusCodes.Status400BadRequest,
+                    "Invalid Argument",
                     exception.Message,
-                    "INVALID_ARGUMENT",
-                    traceId),
+                    "INVALID_ARGUMENT"),
 
-            _ =>
-                CreateUnexpectedErrorResponse(
-                    exception,
-                    traceId)
+            _ => CreateUnexpectedProblemDetails(context, exception)
         };
 
-        context.Response.StatusCode = response.StatusCode;
-        context.Response.ContentType = "application/json";
+        context.Response.Clear();
+
+        context.Response.StatusCode = problemDetails.Status
+            ?? StatusCodes.Status500InternalServerError;
+
+        // RFC 9457 requires this media type for Problem Details responses.
+        context.Response.ContentType = ProblemContentType;
+
+        var json = System.Text.Json.JsonSerializer.Serialize(
+            problemDetails,
+            problemDetails.GetType(),
+            new System.Text.Json.JsonSerializerOptions(
+                System.Text.Json.JsonSerializerDefaults.Web));
 
         await context.Response.WriteAsync(
-            JsonSerializer.Serialize(response));
+            json,
+            System.Text.Encoding.UTF8,
+            context.RequestAborted);
     }
 
-    private static ErrorResponse CreateValidationResponse(
-        ValidationException exception,
-        string traceId)
+    /// <summary>
+    /// Creates a validation response that retains field-level error details.
+    /// </summary>
+    private static ValidationProblemDetails CreateValidationProblemDetails(
+        HttpContext context,
+        ValidationException exception)
     {
         var errors = exception.Errors
-            .Select(error => error.ErrorMessage)
-            .Distinct()
-            .ToArray();
+            .GroupBy(error => error.PropertyName ?? string.Empty)
+            .ToDictionary(
+                group => group.Key,
+                group => group
+                    .Select(error => error.ErrorMessage)
+                    .Distinct()
+                    .ToArray());
 
-        return new ErrorResponse(
-            StatusCodes.Status400BadRequest,
-            "One or more validation errors occurred.",
+        var problemDetails = new ValidationProblemDetails(errors)
+        {
+            Type = "about:blank",
+            Title = "One or more validation errors occurred.",
+            Status = StatusCodes.Status400BadRequest,
+            Detail = "See the errors property for validation details.",
+            Instance = context.Request.Path.Value
+        };
+
+        AddExtensions(
+            problemDetails,
             "VALIDATION_ERROR",
-            errors,
-            traceId);
+            context.TraceIdentifier);
+
+        return problemDetails;
     }
 
-    private static ErrorResponse CreateResponse(
+    /// <summary>
+    /// Creates a standard Problem Details response for a known exception.
+    /// </summary>
+    private static ProblemDetails CreateProblemDetails(
+        HttpContext context,
         int statusCode,
-        string message,
-        string errorCode,
-        string traceId)
+        string title,
+        string detail,
+        string errorCode)
     {
-        return new ErrorResponse(
-            statusCode,
-            message,
+        var problemDetails = new ProblemDetails
+        {
+            Type = "about:blank",
+            Title = title,
+            Status = statusCode,
+            Detail = detail,
+            Instance = context.Request.Path.Value
+        };
+
+        AddExtensions(
+            problemDetails,
             errorCode,
-            null,
-            traceId);
+            context.TraceIdentifier);
+
+        return problemDetails;
     }
 
-    private ErrorResponse CreateUnexpectedErrorResponse(
-        Exception exception,
-        string traceId)
+    /// <summary>
+    /// Logs unexpected exceptions without exposing internal details to clients.
+    /// </summary>
+    private ProblemDetails CreateUnexpectedProblemDetails(
+        HttpContext context,
+        Exception exception)
     {
         _logger.LogError(
             exception,
             "Unhandled exception. TraceId: {TraceId}",
-            traceId);
+            context.TraceIdentifier);
 
-        return new ErrorResponse(
+        return CreateProblemDetails(
+            context,
             StatusCodes.Status500InternalServerError,
-            "An unexpected error occurred.",
-            "INTERNAL_SERVER_ERROR",
-            null,
-            traceId);
+            "Internal Server Error",
+            "An unexpected error occurred. Please try again later.",
+            "INTERNAL_SERVER_ERROR");
+    }
+
+    /// <summary>
+    /// Adds application-specific metadata to the standard Problem Details response.
+    /// </summary>
+    private static void AddExtensions(
+        ProblemDetails problemDetails,
+        string errorCode,
+        string traceId)
+    {
+        problemDetails.Extensions["errorCode"] = errorCode;
+        problemDetails.Extensions["traceId"] = traceId;
     }
 }

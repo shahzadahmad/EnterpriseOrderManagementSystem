@@ -21,4 +21,8 @@
     <ProjectReference Include="..\EnterpriseOrderManagementSystem.Infrastructure\EnterpriseOrderManagementSystem.Infrastructure.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Folder Include="Common\" />
+  </ItemGroup>
+
 </Project>
