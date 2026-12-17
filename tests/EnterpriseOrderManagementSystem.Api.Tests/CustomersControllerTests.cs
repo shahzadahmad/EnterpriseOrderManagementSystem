@@ -6,10 +6,12 @@ using EnterpriseOrderManagementSystem.Application.DTOs.Customers;
 using EnterpriseOrderManagementSystem.Application.Features.Customers.Commands;
 using EnterpriseOrderManagementSystem.Application.Features.Customers.Queries;
 using EnterpriseOrderManagementSystem.Domain.Enums;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Moq;
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 
 namespace EnterpriseOrderManagementSystem.Api.Tests;
 
@@ -74,8 +76,8 @@ public sealed class CustomersControllerTests
             Times.Once);
     }
 
-    [Fact]
-    public async Task Create_WithInvalidEmail_ShouldReturn400()
+    [Fact]    
+    public async Task Create_WithInvalidEmail_ShouldReturn400ProblemDetails()
     {
         // Arrange
         var request = new
@@ -93,11 +95,53 @@ public sealed class CustomersControllerTests
         };
 
         // Act
-        var response = await _client.PostAsJsonAsync("/api/Customers", request);
+        var response = await _client.PostAsJsonAsync(
+            "/api/Customers",
+            request);
+
+        var responseContent = await response.Content.ReadAsStringAsync();
+
+        using var jsonDocument = JsonDocument.Parse(responseContent);
+
+        var root = jsonDocument.RootElement;
 
         // Assert
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
 
+        Assert.Equal(
+            "application/problem+json",
+            response.Content.Headers.ContentType?.MediaType);
+
+        Assert.Equal(
+            "One or more validation errors occurred.",
+            root.GetProperty("title").GetString());
+
+        Assert.Equal(
+            StatusCodes.Status400BadRequest,
+            root.GetProperty("status").GetInt32());
+
+        Assert.Equal(
+            "VALIDATION_ERROR",
+            root.GetProperty("errorCode").GetString());
+
+        Assert.Equal(
+            "/api/Customers",
+            root.GetProperty("instance").GetString());
+
+        Assert.True(
+            root.TryGetProperty("traceId", out var traceId));
+
+        Assert.False(
+            string.IsNullOrWhiteSpace(traceId.GetString()));
+
+        var errors = root.GetProperty("errors");
+
+        Assert.True(
+            errors.TryGetProperty("Email", out var emailErrors));
+
+        Assert.NotEmpty(emailErrors.EnumerateArray());
+
+        // Invalid requests must not reach the application handler.
         _factory.SenderMock.Verify(
             sender => sender.Send(
                 It.IsAny<CreateCustomerCommand>(),

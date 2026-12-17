@@ -2,12 +2,53 @@ using EnterpriseOrderManagementSystem.API.Middleware;
 using EnterpriseOrderManagementSystem.Application.DependencyInjection;
 using EnterpriseOrderManagementSystem.Infrastructure.DependencyInjection;
 using EnterpriseOrderManagementSystem.Infrastructure.Persistence.Seeding;
+using Microsoft.AspNetCore.Mvc;
 
 var builder = WebApplication.CreateBuilder(args);
 
 #region Service Registration
 
-builder.Services.AddControllers();
+
+builder.Services.AddControllers()
+    .ConfigureApiBehaviorOptions(options =>
+    {
+        // Standardize automatic model-validation failures
+        // using the RFC 9457 Problem Details format.
+        options.InvalidModelStateResponseFactory = actionContext =>
+        {
+            var errors = actionContext.ModelState
+                .Where(entry => entry.Value?.Errors.Count > 0)
+                .ToDictionary(
+                    entry => entry.Key,
+                    entry => entry.Value!.Errors
+                        .Select(error =>
+                            string.IsNullOrWhiteSpace(error.ErrorMessage)
+                                ? "The supplied value is invalid."
+                                : error.ErrorMessage)
+                        .Distinct()
+                        .ToArray());
+
+            var problemDetails = new ValidationProblemDetails(errors)
+            {
+                Type = "about:blank",
+                Title = "One or more validation errors occurred.",
+                Status = StatusCodes.Status400BadRequest,
+                Detail = "See the errors property for validation details.",
+                Instance = actionContext.HttpContext.Request.Path
+            };
+
+            // Add the same application metadata used by global exception handling.
+            problemDetails.Extensions["errorCode"] = "VALIDATION_ERROR";
+            problemDetails.Extensions["traceId"] =
+                actionContext.HttpContext.TraceIdentifier;
+
+            var result = new BadRequestObjectResult(problemDetails);
+
+            result.ContentTypes.Add("application/problem+json");
+
+            return result;
+        };
+    });
 
 // Swagger / OpenAPI services for interactive API testing.
 builder.Services.AddEndpointsApiExplorer();
@@ -51,7 +92,7 @@ if (app.Environment.IsDevelopment())
         scope.ServiceProvider
             .GetRequiredService<DatabaseSeeder>();
 
-    await seeder.SeedAsync();    
+    await seeder.SeedAsync();
 
     #endregion
 }
