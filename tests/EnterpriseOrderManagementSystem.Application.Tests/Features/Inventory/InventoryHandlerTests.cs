@@ -106,13 +106,31 @@ public sealed class InventoryHandlerTests
     }
 
     [Fact]
-    public async Task GetInventoryById_ShouldReturnNullWhenMissing()
+    public async Task GetInventoryById_ShouldThrowNotFoundExceptionWhenMissing()
     {
+        #region Arrange
+
         var id = Guid.NewGuid();
+
         var repo = new Mock<IInventoryRepository>();
-        repo.Setup(x => x.GetByIdAsync(id, It.IsAny<CancellationToken>())).ReturnsAsync((InvtAggre.Inventory?)null);
-        Assert.Null(await new GetInventoryByIdQueryHandler(repo.Object).Handle(
-            new GetInventoryByIdQuery(id), CancellationToken.None));
+
+        repo.Setup(x => x.GetByIdAsync(
+                id,
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync((InvtAggre.Inventory?)null);
+
+        var handler = new GetInventoryByIdQueryHandler(repo.Object);
+
+        #endregion
+
+        #region Act & Assert
+
+        await Assert.ThrowsAsync<NotFoundException>(
+            () => handler.Handle(
+                new GetInventoryByIdQuery(id),
+                CancellationToken.None));
+
+        #endregion
     }
 
     [Fact]

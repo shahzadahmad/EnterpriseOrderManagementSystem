@@ -1,6 +1,7 @@
 ﻿
 using EnterpriseOrderManagementSystem.Api.Contracts.Responses.Common;
 using EnterpriseOrderManagementSystem.Api.Contracts.Responses.Customers;
+using EnterpriseOrderManagementSystem.Application.Common.Exceptions;
 using EnterpriseOrderManagementSystem.Application.Common.Models;
 using EnterpriseOrderManagementSystem.Application.DTOs.Customers;
 using EnterpriseOrderManagementSystem.Application.Features.Customers.Commands;
@@ -152,20 +153,32 @@ public sealed class CustomersControllerTests
     [Fact]
     public async Task GetById_WhenCustomerDoesNotExist_ShouldReturn404()
     {
-        // Arrange
+        #region Arrange
+
         var customerId = Guid.NewGuid();
 
-        _factory.SenderMock.Setup(
-            sender => sender.Send(
+        _factory.SenderMock
+            .Setup(sender => sender.Send(
                 It.IsAny<GetCustomerByIdQuery>(),
                 It.IsAny<CancellationToken>()))
-            .ReturnsAsync((CustomerDto?)null);
+            .ThrowsAsync(new NotFoundException(
+                "Customer",
+                customerId));
 
-        // Act
-        var response = await _client.GetAsync($"/api/Customers/{customerId}");
+        #endregion
 
-        // Assert
+        #region Act
+
+        var response = await _client.GetAsync(
+            $"/api/Customers/{customerId}");
+
+        #endregion
+
+        #region Assert
+
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+
+        #endregion
     }
 
     [Fact]

@@ -1,5 +1,5 @@
-﻿using EnterpriseOrderManagementSystem.Application.Common.Models;
-using ApplicationDtos =  EnterpriseOrderManagementSystem.Application.DTOs.Inventory;
+﻿using EnterpriseOrderManagementSystem.Application.Common.Exceptions;
+using EnterpriseOrderManagementSystem.Application.Common.Models;
 using EnterpriseOrderManagementSystem.Application.Features.Inventory.Commands;
 using EnterpriseOrderManagementSystem.Application.Features.Inventory.Queries;
 using EnterpriseOrderManagementSystem.Domain.Enums;
@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Moq;
 using System.Net;
 using System.Net.Http.Json;
+using ApplicationDtos =  EnterpriseOrderManagementSystem.Application.DTOs.Inventory;
 
 namespace EnterpriseOrderManagementSystem.Api.Tests;
 
@@ -96,17 +97,32 @@ public sealed class InventoriesControllerTests
     [Fact]
     public async Task GetById_WhenInventoryMissing_ShouldReturn404()
     {
+        #region Arrange
+
         var inventoryId = Guid.NewGuid();
 
         _factory.SenderMock
             .Setup(sender => sender.Send(
                 It.IsAny<GetInventoryByIdQuery>(),
                 It.IsAny<CancellationToken>()))
-            .ReturnsAsync((ApplicationDtos.InventoryDto?)null);
+            .ThrowsAsync(new NotFoundException(
+                "Inventory",
+                inventoryId));
 
-        var response = await _client.GetAsync($"/api/Inventories/{inventoryId}");
+        #endregion
+
+        #region Act
+
+        var response = await _client.GetAsync(
+            $"/api/Inventories/{inventoryId}");
+
+        #endregion
+
+        #region Assert
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+
+        #endregion
     }
 
     [Fact]

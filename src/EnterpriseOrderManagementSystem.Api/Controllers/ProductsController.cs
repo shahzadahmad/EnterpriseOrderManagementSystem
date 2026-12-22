@@ -65,12 +65,7 @@ public sealed class ProductsController : BaseApiController
         var product = await Sender.Send(
             new GetProductByIdQuery(id),
             cancellationToken);
-
-        if (product is null)
-        {
-            return NotFound();
-        }
-
+        
         return Ok(product.ToResponse());
     }
 

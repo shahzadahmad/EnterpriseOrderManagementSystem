@@ -5,4 +5,4 @@ using MediatR;
 namespace EnterpriseOrderManagementSystem.Application.Features.Products.Queries;
 
 public sealed record GetProductByIdQuery(
-    Guid ProductId) : IQuery<ProductDto?>;
+    Guid ProductId) : IQuery<ProductDto>;

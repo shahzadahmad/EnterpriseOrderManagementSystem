@@ -20,24 +20,22 @@ public sealed class InventoryRepositoryTests
     [Fact]
     public async Task AddAsync_ThenGetByIdAsync_ShouldReturnInventoryWithTransactions()
     {
-        // Arrange
-        await using var context =
-            _fixture.CreateDbContext();
+        #region Arrange
 
-        var repository =
-            new InventoryRepository(context);
+        await using var context = _fixture.CreateDbContext();
+
+        var repository = new InventoryRepository(context);
 
         var inventoryId = Guid.NewGuid();
         var productId = Guid.NewGuid();
         var warehouseId = Guid.NewGuid();
 
-        var inventory =
-            Inventory.Create(
-                inventoryId,
-                productId,
-                warehouseId,
-                reorderLevel: 10,
-                maximumQuantity: 100);
+        var inventory = Inventory.Create(
+            inventoryId,
+            productId,
+            warehouseId,
+            reorderLevel: 10,
+            maximumQuantity: 100);
 
         // First transaction: receive 50 units.
         inventory.ReceiveStock(
@@ -51,7 +49,7 @@ public sealed class InventoryRepositoryTests
             reference: "ORDER-TEST-001",
             reason: "Reserve stock for an integration test order");
 
-        // Capture expected values before persistence.
+        // Capture expected transaction values before persistence.
         var expectedTransactions = inventory.Transactions
             .Select(transaction => new
             {
@@ -68,39 +66,39 @@ public sealed class InventoryRepositoryTests
             })
             .ToList();
 
-        var expectedAvailableQuantity =
-            inventory.AvailableQuantity;
+        var expectedAvailableQuantity = inventory.AvailableQuantity;
+        var expectedReservedQuantity = inventory.ReservedQuantity;
+        var expectedTotalQuantity = inventory.TotalQuantity;
 
-        var expectedReservedQuantity =
-            inventory.ReservedQuantity;
+        #endregion
 
-        var expectedTotalQuantity =
-            inventory.TotalQuantity;
+        #region Act
 
-        // Act
         await repository.AddAsync(inventory);
 
-        await context.SaveChangesAsync();
+        await context.SaveChangesAsync(CancellationToken.None);
 
         // Use a fresh DbContext to verify actual database persistence.
-        await using var verificationContext =
-            _fixture.CreateDbContext();
+        await using var verificationContext = _fixture.CreateDbContext();
 
         var verificationRepository =
             new InventoryRepository(verificationContext);
 
-        var result =
-            await verificationRepository.GetByIdAsync(
-                inventory.Id);
+        var result = await verificationRepository.GetByIdAsync(
+            inventory.Id);
 
-        // Assert: inventory was persisted and retrieved.
+        #endregion
+
+        #region Assert
+
+        // Verify inventory was persisted and retrieved.
         Assert.NotNull(result);
 
         Assert.Equal(inventoryId, result.Id);
         Assert.Equal(productId, result.ProductId);
         Assert.Equal(warehouseId, result.WarehouseId);
 
-        // Assert: inventory quantities were persisted.
+        // Verify inventory quantities were persisted.
         Assert.Equal(
             expectedAvailableQuantity,
             result.AvailableQuantity);
@@ -113,20 +111,19 @@ public sealed class InventoryRepositoryTests
             expectedTotalQuantity,
             result.TotalQuantity);
 
-        // Assert: transactions were eagerly loaded.
+        // Verify inventory transactions were eagerly loaded.
         Assert.Equal(
             expectedTransactions.Count,
             result.Transactions.Count);
 
         Assert.Equal(2, result.Transactions.Count);
 
-        // Assert: every transaction was persisted with its details.
+        // Verify every transaction and its persisted details.
         foreach (var expectedTransaction in expectedTransactions)
         {
             var actualTransaction = Assert.Single(
-                result.Transactions.Where(
-                    transaction =>
-                        transaction.Id == expectedTransaction.Id));
+                result.Transactions,
+                transaction => transaction.Id == expectedTransaction.Id);
 
             Assert.Equal(
                 expectedTransaction.MovementType,
@@ -168,6 +165,8 @@ public sealed class InventoryRepositoryTests
                 result.Id,
                 actualTransaction.Inventory.Id);
         }
+
+        #endregion
     }
 
     #endregion
@@ -177,21 +176,27 @@ public sealed class InventoryRepositoryTests
     [Fact]
     public async Task GetByIdAsync_WhenInventoryDoesNotExist_ShouldReturnNull()
     {
-        // Arrange
-        await using var context =
-            _fixture.CreateDbContext();
+        #region Arrange
 
-        var repository =
-            new InventoryRepository(context);
+        await using var context = _fixture.CreateDbContext();
+
+        var repository = new InventoryRepository(context);
 
         var inventoryId = Guid.NewGuid();
 
-        // Act
-        var result =
-            await repository.GetByIdAsync(inventoryId);
+        #endregion
 
-        // Assert
+        #region Act
+
+        var result = await repository.GetByIdAsync(inventoryId);
+
+        #endregion
+
+        #region Assert
+
         Assert.Null(result);
+
+        #endregion
     }
 
     #endregion
@@ -201,49 +206,62 @@ public sealed class InventoryRepositoryTests
     [Fact]
     public async Task ExistsAsync_WhenInventoryExists_ShouldReturnTrue()
     {
-        // Arrange
-        await using var context =
-            _fixture.CreateDbContext();
+        #region Arrange
 
-        var repository =
-            new InventoryRepository(context);
+        await using var context = _fixture.CreateDbContext();
 
-        var inventory =
-            Inventory.Create(
-                Guid.NewGuid(),
-                Guid.NewGuid(),
-                Guid.NewGuid(),
-                reorderLevel: 5,
-                maximumQuantity: 50);
+        var repository = new InventoryRepository(context);
+
+        var inventory = Inventory.Create(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            reorderLevel: 5,
+            maximumQuantity: 50);
 
         await repository.AddAsync(inventory);
 
         await context.SaveChangesAsync();
 
-        // Act
-        var exists =
-            await repository.ExistsAsync(inventory.Id);
+        #endregion
 
-        // Assert
+        #region Act
+
+        var exists = await repository.ExistsAsync(inventory.Id);
+
+        #endregion
+
+        #region Assert
+
         Assert.True(exists);
+
+        #endregion
     }
 
     [Fact]
     public async Task ExistsAsync_WhenInventoryDoesNotExist_ShouldReturnFalse()
     {
-        // Arrange
-        await using var context =
-            _fixture.CreateDbContext();
+        #region Arrange
 
-        var repository =
-            new InventoryRepository(context);
+        await using var context = _fixture.CreateDbContext();
 
-        // Act
-        var exists =
-            await repository.ExistsAsync(Guid.NewGuid());
+        var repository = new InventoryRepository(context);
 
-        // Assert
+        var inventoryId = Guid.NewGuid();
+
+        #endregion
+
+        #region Act
+
+        var exists = await repository.ExistsAsync(inventoryId);
+
+        #endregion
+
+        #region Assert
+
         Assert.False(exists);
+
+        #endregion
     }
 
     #endregion

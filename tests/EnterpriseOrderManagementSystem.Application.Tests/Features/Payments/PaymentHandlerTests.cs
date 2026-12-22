@@ -352,14 +352,26 @@ public sealed class PaymentHandlerTests
     }
 
     [Fact]
-    public async Task GetPaymentById_ShouldReturnNullWhenMissing()
+    public async Task GetPaymentById_ShouldThrowNotFoundExceptionWhenMissing()
     {
+        #region Arrange
+
         var id = Guid.NewGuid();
+
         var repo = PaymentRepo(null);
 
-        Assert.Null(await new GetPaymentByIdQueryHandler(repo.Object).Handle(
-            new GetPaymentByIdQuery(id),
-            CancellationToken.None));
+        var handler = new GetPaymentByIdQueryHandler(repo.Object);
+
+        #endregion
+
+        #region Act & Assert
+
+        await Assert.ThrowsAsync<NotFoundException>(
+            () => handler.Handle(
+                new GetPaymentByIdQuery(id),
+                CancellationToken.None));
+
+        #endregion
     }
 
     [Fact]

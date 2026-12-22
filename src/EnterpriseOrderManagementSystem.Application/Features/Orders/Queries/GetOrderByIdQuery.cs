@@ -4,4 +4,4 @@ using MediatR;
 
 namespace EnterpriseOrderManagementSystem.Application.Features.Orders.Queries;
 
-public sealed record GetOrderByIdQuery(Guid OrderId) : IQuery<OrderDto?>;
+public sealed record GetOrderByIdQuery(Guid OrderId) : IQuery<OrderDto>;

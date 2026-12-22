@@ -103,15 +103,34 @@ public sealed class CustomerHandlerTests
     }
 
     [Fact]
-    public async Task GetCustomerById_ShouldReturnNullWhenMissing()
+    public async Task GetCustomerById_ShouldThrowNotFoundExceptionWhenMissing()
     {
+        #region Arrange
+
         var id = Guid.NewGuid();
+
         var repository = new Mock<ICustomerRepository>();
-        repository.Setup(x => x.GetByIdAsync(id, It.IsAny<CancellationToken>())).ReturnsAsync((Customer?)null);
+
+        repository
+            .Setup(x => x.GetByIdAsync(
+                id,
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Customer?)null);
 
         var handler = new GetCustomerByIdQueryHandler(repository.Object);
 
-        Assert.Null(await handler.Handle(new GetCustomerByIdQuery(id), CancellationToken.None));
+        #endregion
+
+        #region Act & Assert
+
+        var exception = await Assert.ThrowsAsync<NotFoundException>(
+            () => handler.Handle(
+                new GetCustomerByIdQuery(id),
+                CancellationToken.None));
+
+        Assert.NotNull(exception);
+
+        #endregion
     }
 
     [Fact]

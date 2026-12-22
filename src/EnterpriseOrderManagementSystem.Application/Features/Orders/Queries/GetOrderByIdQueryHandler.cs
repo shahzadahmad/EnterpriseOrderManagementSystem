@@ -1,4 +1,5 @@
-﻿using EnterpriseOrderManagementSystem.Application.DTOs.Orders;
+﻿using EnterpriseOrderManagementSystem.Application.Common.Exceptions;
+using EnterpriseOrderManagementSystem.Application.DTOs.Orders;
 using EnterpriseOrderManagementSystem.Application.Mapping;
 using EnterpriseOrderManagementSystem.Domain.Repositories;
 using MediatR;
@@ -6,7 +7,7 @@ using MediatR;
 namespace EnterpriseOrderManagementSystem.Application.Features.Orders.Queries;
 
 public sealed class GetOrderByIdQueryHandler
-    : IRequestHandler<GetOrderByIdQuery, OrderDto?>
+    : IRequestHandler<GetOrderByIdQuery, OrderDto>
 {
     #region Fields
 
@@ -26,7 +27,7 @@ public sealed class GetOrderByIdQueryHandler
 
     #region Handle
 
-    public async Task<OrderDto?> Handle(
+    public async Task<OrderDto> Handle(
         GetOrderByIdQuery request,
         CancellationToken cancellationToken)
     {
@@ -34,7 +35,14 @@ public sealed class GetOrderByIdQueryHandler
             request.OrderId,
             cancellationToken);
 
-        return order?.ToDto();
+        if (order is null)
+        {
+            throw new NotFoundException(
+                "Order",
+                request.OrderId);
+        }
+
+        return order.ToDto();
     }
 
     #endregion

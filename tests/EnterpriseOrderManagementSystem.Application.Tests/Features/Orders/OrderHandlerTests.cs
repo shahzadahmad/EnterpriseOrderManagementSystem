@@ -349,21 +349,26 @@ public sealed class OrderHandlerTests
     }
 
     [Fact]
-    public async Task GetOrderById_ShouldReturnNullWhenMissing()
+    public async Task GetOrderById_ShouldThrowNotFoundExceptionWhenMissing()
     {
-        // Arrange
+        #region Arrange
+
         var orderId = Guid.NewGuid();
+
         var orders = OrderRepo(null);
 
         var handler = new GetOrderByIdQueryHandler(orders.Object);
 
-        // Act
-        var result = await handler.Handle(
-            new GetOrderByIdQuery(orderId),
-            CancellationToken.None);
+        #endregion
 
-        // Assert
-        Assert.Null(result);
+        #region Act & Assert
+
+        await Assert.ThrowsAsync<NotFoundException>(
+            () => handler.Handle(
+                new GetOrderByIdQuery(orderId),
+                CancellationToken.None));
+
+        #endregion
     }
 
     [Fact]

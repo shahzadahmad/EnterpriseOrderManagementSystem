@@ -1,44 +1,51 @@
-﻿using EnterpriseOrderManagementSystem.Domain.Aggregates.PaymentAggregate;
+﻿
+using EnterpriseOrderManagementSystem.Domain.Aggregates.PaymentAggregate;
 using EnterpriseOrderManagementSystem.Domain.Enums;
 using EnterpriseOrderManagementSystem.Infrastructure.Persistence.Repositories;
 using EnterpriseOrderManagementSystem.Infrastructure.Tests.Database;
+using Xunit;
 
 namespace EnterpriseOrderManagementSystem.Infrastructure.Tests.Repositories;
 
 [Collection("SQL Server")]
 public sealed class PaymentRepositoryTests
 {
+    #region Fields
+
     private readonly SqlServerFixture _fixture;
 
-    public PaymentRepositoryTests(
-        SqlServerFixture fixture)
+    #endregion
+
+    #region Constructor
+
+    public PaymentRepositoryTests(SqlServerFixture fixture)
     {
         _fixture = fixture;
     }
+
+    #endregion
 
     #region Add And Get By Id With Transactions
 
     [Fact]
     public async Task AddAsync_ThenGetByIdAsync_ShouldReturnPaymentWithTransactions()
     {
-        // Arrange
-        await using var context =
-            _fixture.CreateDbContext();
+        #region Arrange
 
-        var repository =
-            new PaymentRepository(context);
+        await using var context = _fixture.CreateDbContext();
+
+        var repository = new PaymentRepository(context);
 
         var paymentId = Guid.NewGuid();
         var orderId = Guid.NewGuid();
 
-        var payment =
-            Payment.Create(
-                paymentId: paymentId,
-                orderId: orderId,
-                amount: 1000m,
-                currency: "USD",
-                paymentMethod: PaymentMethod.CreditCard,
-                paymentProvider: PaymentProvider.Stripe);
+        var payment = Payment.Create(
+            paymentId: paymentId,
+            orderId: orderId,
+            amount: 1000m,
+            currency: "USD",
+            paymentMethod: PaymentMethod.CreditCard,
+            paymentProvider: PaymentProvider.Stripe);
 
         // Authorization transaction.
         payment.Authorize(
@@ -61,7 +68,7 @@ public sealed class PaymentRepositoryTests
             refundReference: "ref-test-001",
             reason: "Integration test partial refund");
 
-        // Capture the expected persisted transaction values.
+        // Capture expected transaction values before persistence.
         var expectedTransactions = payment.Transactions
             .Select(transaction => new
             {
@@ -82,118 +89,82 @@ public sealed class PaymentRepositoryTests
         var expectedPaymentProvider = payment.PaymentProvider;
         var expectedStatus = payment.Status;
 
-        var expectedProviderReference =
-            payment.ProviderReference;
+        var expectedProviderReference = payment.ProviderReference;
+        var expectedAuthorizationCode = payment.AuthorizationCode;
+        var expectedTotalRefundedAmount = payment.TotalRefundedAmount;
 
-        var expectedAuthorizationCode =
-            payment.AuthorizationCode;
+        var expectedCreatedOnUtc = payment.CreatedOnUtc;
+        var expectedAuthorizedOnUtc = payment.AuthorizedOnUtc;
+        var expectedCapturedOnUtc = payment.CapturedOnUtc;
+        var expectedSettledOnUtc = payment.SettledOnUtc;
+        var expectedRefundedOnUtc = payment.RefundedOnUtc;
 
-        var expectedTotalRefundedAmount =
-            payment.TotalRefundedAmount;
+        #endregion
 
-        var expectedCreatedOnUtc =
-            payment.CreatedOnUtc;
+        #region Act
 
-        var expectedAuthorizedOnUtc =
-            payment.AuthorizedOnUtc;
-
-        var expectedCapturedOnUtc =
-            payment.CapturedOnUtc;
-
-        var expectedSettledOnUtc =
-            payment.SettledOnUtc;
-
-        var expectedRefundedOnUtc =
-            payment.RefundedOnUtc;
-
-        // Act: add and save the payment and its transactions.
         await repository.AddAsync(payment);
 
         await context.SaveChangesAsync();
 
         // Use a fresh DbContext to verify database persistence.
-        await using var verificationContext =
-            _fixture.CreateDbContext();
+        await using var verificationContext = _fixture.CreateDbContext();
 
-        var verificationRepository =
-            new PaymentRepository(verificationContext);
+        var verificationRepository = new PaymentRepository(verificationContext);
 
-        var result =
-            await verificationRepository.GetByIdAsync(
-                paymentId);
+        var result = await verificationRepository.GetByIdAsync(paymentId);
 
-        // Assert: payment was persisted and retrieved.
+        #endregion
+
+        #region Assert
+
+        // Verify that the payment was persisted and retrieved.
         Assert.NotNull(result);
 
         Assert.Equal(paymentId, result.Id);
         Assert.Equal(orderId, result.OrderId);
 
-        // Assert: payment information.
+        // Verify payment information.
         Assert.Equal(expectedAmount, result.Amount);
         Assert.Equal(expectedCurrency, result.Currency);
         Assert.Equal(expectedPaymentMethod, result.PaymentMethod);
         Assert.Equal(expectedPaymentProvider, result.PaymentProvider);
         Assert.Equal(expectedStatus, result.Status);
 
-        // Assert: provider information.
-        Assert.Equal(
-            expectedProviderReference,
-            result.ProviderReference);
+        // Verify provider information.
+        Assert.Equal(expectedProviderReference, result.ProviderReference);
+        Assert.Equal(expectedAuthorizationCode, result.AuthorizationCode);
 
-        Assert.Equal(
-            expectedAuthorizationCode,
-            result.AuthorizationCode);
-
-        // Assert: refund information.
-        Assert.Equal(
-            expectedTotalRefundedAmount,
-            result.TotalRefundedAmount);
+        // Verify refund information.
+        Assert.Equal(expectedTotalRefundedAmount, result.TotalRefundedAmount);
 
         Assert.Equal(250m, result.TotalRefundedAmount);
         Assert.Equal(750m, result.RemainingRefundableAmount);
         Assert.True(result.IsRefundable);
         Assert.False(result.IsFullyRefunded);
 
-        // Assert: lifecycle timestamps.
-        Assert.Equal(
-            expectedCreatedOnUtc,
-            result.CreatedOnUtc);
-
-        Assert.Equal(
-            expectedAuthorizedOnUtc,
-            result.AuthorizedOnUtc);
-
-        Assert.Equal(
-            expectedCapturedOnUtc,
-            result.CapturedOnUtc);
-
-        Assert.Equal(
-            expectedSettledOnUtc,
-            result.SettledOnUtc);
-
-        Assert.Equal(
-            expectedRefundedOnUtc,
-            result.RefundedOnUtc);
+        // Verify lifecycle timestamps.
+        Assert.Equal(expectedCreatedOnUtc, result.CreatedOnUtc);
+        Assert.Equal(expectedAuthorizedOnUtc, result.AuthorizedOnUtc);
+        Assert.Equal(expectedCapturedOnUtc, result.CapturedOnUtc);
+        Assert.Equal(expectedSettledOnUtc, result.SettledOnUtc);
+        Assert.Equal(expectedRefundedOnUtc, result.RefundedOnUtc);
 
         Assert.NotNull(result.AuthorizedOnUtc);
         Assert.NotNull(result.CapturedOnUtc);
         Assert.NotNull(result.SettledOnUtc);
         Assert.NotNull(result.RefundedOnUtc);
 
-        // Assert: all four transactions were persisted and loaded.
-        Assert.Equal(
-            expectedTransactions.Count,
-            result.Transactions.Count);
-
+        // Verify all four transactions were persisted and loaded.
+        Assert.Equal(expectedTransactions.Count, result.Transactions.Count);
         Assert.Equal(4, result.Transactions.Count);
 
-        // Assert: transaction details survived the round-trip.
+        // Verify transaction details survived the database round-trip.
         foreach (var expectedTransaction in expectedTransactions)
         {
             var actualTransaction = Assert.Single(
-                result.Transactions.Where(
-                    transaction =>
-                        transaction.Id == expectedTransaction.Id));
+                result.Transactions,
+                transaction => transaction.Id == expectedTransaction.Id);
 
             Assert.Equal(
                 expectedTransaction.TransactionType,
@@ -220,10 +191,11 @@ public sealed class PaymentRepositoryTests
                 actualTransaction.OccurredOnUtc);
         }
 
-        // Assert: verify the expected transaction sequence and amounts.
+        // Verify the expected transaction sequence and amounts.
         Assert.Collection(
             result.Transactions.OrderBy(
                 transaction => transaction.OccurredOnUtc),
+
             transaction =>
             {
                 Assert.Equal(
@@ -231,10 +203,9 @@ public sealed class PaymentRepositoryTests
                     transaction.TransactionType);
 
                 Assert.Equal(1000m, transaction.Amount);
-                Assert.Equal(
-                    "pi-test-authorization",
-                    transaction.ProviderReference);
+                Assert.Equal("pi-test-authorization", transaction.ProviderReference);
             },
+
             transaction =>
             {
                 Assert.Equal(
@@ -242,10 +213,9 @@ public sealed class PaymentRepositoryTests
                     transaction.TransactionType);
 
                 Assert.Equal(1000m, transaction.Amount);
-                Assert.Equal(
-                    "cap-test-001",
-                    transaction.ProviderReference);
+                Assert.Equal("cap-test-001", transaction.ProviderReference);
             },
+
             transaction =>
             {
                 Assert.Equal(
@@ -253,10 +223,9 @@ public sealed class PaymentRepositoryTests
                     transaction.TransactionType);
 
                 Assert.Equal(1000m, transaction.Amount);
-                Assert.Equal(
-                    "set-test-001",
-                    transaction.ProviderReference);
+                Assert.Equal("set-test-001", transaction.ProviderReference);
             },
+
             transaction =>
             {
                 Assert.Equal(
@@ -264,18 +233,17 @@ public sealed class PaymentRepositoryTests
                     transaction.TransactionType);
 
                 Assert.Equal(250m, transaction.Amount);
-                Assert.Equal(
-                    "ref-test-001",
-                    transaction.ProviderReference);
+                Assert.Equal("ref-test-001", transaction.ProviderReference);
 
                 Assert.Equal(
                     "Integration test partial refund",
                     transaction.Reason);
             });
 
-        // The repository eagerly loads the transaction collection.
-        // Verify that the collection is available after reloading.
+        // Verify that the transaction collection is available after reloading.
         Assert.Equal(4, result.Transactions.Count);
+
+        #endregion
     }
 
     #endregion
@@ -285,21 +253,27 @@ public sealed class PaymentRepositoryTests
     [Fact]
     public async Task GetByIdAsync_WhenPaymentDoesNotExist_ShouldReturnNull()
     {
-        // Arrange
-        await using var context =
-            _fixture.CreateDbContext();
+        #region Arrange
 
-        var repository =
-            new PaymentRepository(context);
+        await using var context = _fixture.CreateDbContext();
+
+        var repository = new PaymentRepository(context);
 
         var paymentId = Guid.NewGuid();
 
-        // Act
-        var result =
-            await repository.GetByIdAsync(paymentId);
+        #endregion
 
-        // Assert
+        #region Act
+
+        var result = await repository.GetByIdAsync(paymentId);
+
+        #endregion
+
+        #region Assert
+
         Assert.Null(result);
+
+        #endregion
     }
 
     #endregion
@@ -309,50 +283,63 @@ public sealed class PaymentRepositoryTests
     [Fact]
     public async Task ExistsAsync_WhenPaymentExists_ShouldReturnTrue()
     {
-        // Arrange
-        await using var context =
-            _fixture.CreateDbContext();
+        #region Arrange
 
-        var repository =
-            new PaymentRepository(context);
+        await using var context = _fixture.CreateDbContext();
 
-        var payment =
-            Payment.Create(
-                paymentId: Guid.NewGuid(),
-                orderId: Guid.NewGuid(),
-                amount: 500m,
-                currency: "USD",
-                paymentMethod: PaymentMethod.CreditCard,
-                paymentProvider: PaymentProvider.Stripe);
+        var repository = new PaymentRepository(context);
+
+        var payment = Payment.Create(
+            paymentId: Guid.NewGuid(),
+            orderId: Guid.NewGuid(),
+            amount: 500m,
+            currency: "USD",
+            paymentMethod: PaymentMethod.CreditCard,
+            paymentProvider: PaymentProvider.Stripe);
 
         await repository.AddAsync(payment);
 
         await context.SaveChangesAsync();
 
-        // Act
-        var exists =
-            await repository.ExistsAsync(payment.Id);
+        #endregion
 
-        // Assert
+        #region Act
+
+        var exists = await repository.ExistsAsync(payment.Id);
+
+        #endregion
+
+        #region Assert
+
         Assert.True(exists);
+
+        #endregion
     }
 
     [Fact]
     public async Task ExistsAsync_WhenPaymentDoesNotExist_ShouldReturnFalse()
     {
-        // Arrange
-        await using var context =
-            _fixture.CreateDbContext();
+        #region Arrange
 
-        var repository =
-            new PaymentRepository(context);
+        await using var context = _fixture.CreateDbContext();
 
-        // Act
-        var exists =
-            await repository.ExistsAsync(Guid.NewGuid());
+        var repository = new PaymentRepository(context);
 
-        // Assert
+        var paymentId = Guid.NewGuid();
+
+        #endregion
+
+        #region Act
+
+        var exists = await repository.ExistsAsync(paymentId);
+
+        #endregion
+
+        #region Assert
+
         Assert.False(exists);
+
+        #endregion
     }
 
     #endregion
@@ -362,23 +349,21 @@ public sealed class PaymentRepositoryTests
     [Fact]
     public async Task GetByOrderIdAsync_WhenPaymentExists_ShouldReturnPaymentWithTransactions()
     {
-        // Arrange
-        await using var context =
-            _fixture.CreateDbContext();
+        #region Arrange
 
-        var repository =
-            new PaymentRepository(context);
+        await using var context = _fixture.CreateDbContext();
+
+        var repository = new PaymentRepository(context);
 
         var orderId = Guid.NewGuid();
 
-        var payment =
-            Payment.Create(
-                paymentId: Guid.NewGuid(),
-                orderId: orderId,
-                amount: 750m,
-                currency: "USD",
-                paymentMethod: PaymentMethod.CreditCard,
-                paymentProvider: PaymentProvider.Stripe);
+        var payment = Payment.Create(
+            paymentId: Guid.NewGuid(),
+            orderId: orderId,
+            amount: 750m,
+            currency: "USD",
+            paymentMethod: PaymentMethod.CreditCard,
+            paymentProvider: PaymentProvider.Stripe);
 
         payment.Authorize(
             providerReference: "pi-order-test-001",
@@ -389,23 +374,24 @@ public sealed class PaymentRepositoryTests
         await context.SaveChangesAsync();
 
         // Verify through a fresh context.
-        await using var verificationContext =
-            _fixture.CreateDbContext();
+        await using var verificationContext = _fixture.CreateDbContext();
 
-        var verificationRepository =
-            new PaymentRepository(verificationContext);
+        var verificationRepository = new PaymentRepository(verificationContext);
 
-        // Act
-        var result =
-            await verificationRepository.GetByOrderIdAsync(orderId);
+        #endregion
 
-        // Assert
+        #region Act
+
+        var result = await verificationRepository.GetByOrderIdAsync(orderId);
+
+        #endregion
+
+        #region Assert
+
         Assert.NotNull(result);
 
         Assert.Equal(orderId, result.OrderId);
         Assert.Equal(payment.Id, result.Id);
-
-        Assert.Single(result.Transactions);
 
         var transaction = Assert.Single(result.Transactions);
 
@@ -416,6 +402,8 @@ public sealed class PaymentRepositoryTests
         Assert.Equal(
             "pi-order-test-001",
             transaction.ProviderReference);
+
+        #endregion
     }
 
     #endregion
@@ -425,52 +413,65 @@ public sealed class PaymentRepositoryTests
     [Fact]
     public async Task ExistsByOrderIdAsync_WhenPaymentExists_ShouldReturnTrue()
     {
-        // Arrange
-        await using var context =
-            _fixture.CreateDbContext();
+        #region Arrange
 
-        var repository =
-            new PaymentRepository(context);
+        await using var context = _fixture.CreateDbContext();
+
+        var repository = new PaymentRepository(context);
 
         var orderId = Guid.NewGuid();
 
-        var payment =
-            Payment.Create(
-                paymentId: Guid.NewGuid(),
-                orderId: orderId,
-                amount: 250m,
-                currency: "USD",
-                paymentMethod: PaymentMethod.DebitCard,
-                paymentProvider: PaymentProvider.Stripe);
+        var payment = Payment.Create(
+            paymentId: Guid.NewGuid(),
+            orderId: orderId,
+            amount: 250m,
+            currency: "USD",
+            paymentMethod: PaymentMethod.DebitCard,
+            paymentProvider: PaymentProvider.Stripe);
 
         await repository.AddAsync(payment);
 
         await context.SaveChangesAsync();
 
-        // Act
-        var exists =
-            await repository.ExistsByOrderIdAsync(orderId);
+        #endregion
 
-        // Assert
+        #region Act
+
+        var exists = await repository.ExistsByOrderIdAsync(orderId);
+
+        #endregion
+
+        #region Assert
+
         Assert.True(exists);
+
+        #endregion
     }
 
     [Fact]
     public async Task ExistsByOrderIdAsync_WhenPaymentDoesNotExist_ShouldReturnFalse()
     {
-        // Arrange
-        await using var context =
-            _fixture.CreateDbContext();
+        #region Arrange
 
-        var repository =
-            new PaymentRepository(context);
+        await using var context = _fixture.CreateDbContext();
 
-        // Act
-        var exists =
-            await repository.ExistsByOrderIdAsync(Guid.NewGuid());
+        var repository = new PaymentRepository(context);
 
-        // Assert
+        var orderId = Guid.NewGuid();
+
+        #endregion
+
+        #region Act
+
+        var exists = await repository.ExistsByOrderIdAsync(orderId);
+
+        #endregion
+
+        #region Assert
+
         Assert.False(exists);
+
+        #endregion
     }
 
     #endregion

@@ -1,4 +1,5 @@
 ﻿
+using EnterpriseOrderManagementSystem.Application.Common.Exceptions;
 using EnterpriseOrderManagementSystem.Application.DTOs.Products;
 using EnterpriseOrderManagementSystem.Application.Features.Products.Commands;
 using EnterpriseOrderManagementSystem.Application.Features.Products.Queries;
@@ -65,19 +66,31 @@ public sealed class ProductsControllerTests
     [Fact]
     public async Task GetById_WhenProductDoesNotExist_ShouldReturn404()
     {
-        // Arrange
+        #region Arrange
+
         var productId = Guid.NewGuid();
 
-        _factory.SenderMock.Setup(
-            sender => sender.Send(
+        _factory.SenderMock
+            .Setup(sender => sender.Send(
                 It.IsAny<GetProductByIdQuery>(),
                 It.IsAny<CancellationToken>()))
-            .ReturnsAsync((ProductDto?)null);
+            .ThrowsAsync(new NotFoundException(
+                "Product",
+                productId));
 
-        // Act
-        var response = await _client.GetAsync($"/api/Products/{productId}");
+        #endregion
 
-        // Assert
+        #region Act
+
+        var response = await _client.GetAsync(
+            $"/api/Products/{productId}");
+
+        #endregion
+
+        #region Assert
+
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+
+        #endregion
     }
 }

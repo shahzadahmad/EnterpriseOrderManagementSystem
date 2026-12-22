@@ -4,4 +4,4 @@ using MediatR;
 
 namespace EnterpriseOrderManagementSystem.Application.Features.Payments.Queries;
 
-public sealed record GetPaymentByIdQuery(Guid PaymentId) : IQuery<PaymentDto?>;
+public sealed record GetPaymentByIdQuery(Guid PaymentId) : IQuery<PaymentDto>;

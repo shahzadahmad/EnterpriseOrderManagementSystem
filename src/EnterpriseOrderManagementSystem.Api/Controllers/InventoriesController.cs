@@ -58,12 +58,7 @@ public sealed class InventoriesController : BaseApiController
         var inventory = await Sender.Send(
             new GetInventoryByIdQuery(id),
             cancellationToken);
-
-        if (inventory is null)
-        {
-            return NotFound();
-        }
-
+        
         return Ok(inventory.ToResponse());
     }
 

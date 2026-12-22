@@ -115,12 +115,26 @@ public sealed class ProductHandlerTests
     }
 
     [Fact]
-    public async Task GetProductById_ShouldReturnNullWhenMissing()
+    public async Task GetProductById_ShouldThrowNotFoundExceptionWhenMissing()
     {
+        #region Arrange
+
         var id = Guid.NewGuid();
+
         var repo = Repo(null);
-        Assert.Null(await new GetProductByIdQueryHandler(repo.Object).Handle(
-            new GetProductByIdQuery(id), CancellationToken.None));
+
+        var handler = new GetProductByIdQueryHandler(repo.Object);
+
+        #endregion
+
+        #region Act & Assert
+
+        await Assert.ThrowsAsync<NotFoundException>(
+            () => handler.Handle(
+                new GetProductByIdQuery(id),
+                CancellationToken.None));
+
+        #endregion
     }
 
     [Fact]

@@ -73,9 +73,6 @@ public sealed class CustomersController : BaseApiController
             new GetCustomerByIdQuery(id),
             cancellationToken);
 
-        if (customer is null)
-            return NotFound();
-
         return Ok(customer.ToResponse());
     }
 

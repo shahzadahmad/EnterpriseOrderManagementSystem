@@ -4,4 +4,4 @@ using MediatR;
 
 namespace EnterpriseOrderManagementSystem.Application.Features.Inventory.Queries;
 
-public sealed record GetInventoryByIdQuery(Guid InventoryId) : IQuery<InventoryDto?>;
+public sealed record GetInventoryByIdQuery(Guid InventoryId) : IQuery<InventoryDto>;

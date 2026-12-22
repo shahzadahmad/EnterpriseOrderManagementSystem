@@ -61,12 +61,7 @@ public sealed class OrdersController : BaseApiController
         var order = await Sender.Send(
             new GetOrderByIdQuery(id),
             cancellationToken);
-
-        if (order is null)
-        {
-            return NotFound();
-        }
-
+        
         return Ok(order.ToResponse());
     }
 

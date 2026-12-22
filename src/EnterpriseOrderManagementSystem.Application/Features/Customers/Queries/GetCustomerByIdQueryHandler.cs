@@ -1,4 +1,6 @@
-﻿using EnterpriseOrderManagementSystem.Application.DTOs.Customers;
+﻿
+using EnterpriseOrderManagementSystem.Application.Common.Exceptions;
+using EnterpriseOrderManagementSystem.Application.DTOs.Customers;
 using EnterpriseOrderManagementSystem.Application.Mapping;
 using EnterpriseOrderManagementSystem.Domain.Repositories;
 using MediatR;
@@ -6,7 +8,7 @@ using MediatR;
 namespace EnterpriseOrderManagementSystem.Application.Features.Customers.Queries;
 
 public sealed class GetCustomerByIdQueryHandler
-    : IRequestHandler<GetCustomerByIdQuery, CustomerDto?>
+    : IRequestHandler<GetCustomerByIdQuery, CustomerDto>
 {
     #region Fields
 
@@ -26,7 +28,7 @@ public sealed class GetCustomerByIdQueryHandler
 
     #region Handle
 
-    public async Task<CustomerDto?> Handle(
+    public async Task<CustomerDto> Handle(
         GetCustomerByIdQuery request,
         CancellationToken cancellationToken)
     {
@@ -34,9 +36,15 @@ public sealed class GetCustomerByIdQueryHandler
             request.CustomerId,
             cancellationToken);
 
-        return customer?.ToDto();
+        if (customer is null)
+        {
+            throw new NotFoundException(
+                "Customer",
+                request.CustomerId);
+        }
+
+        return customer.ToDto();
     }
 
     #endregion
-
 }

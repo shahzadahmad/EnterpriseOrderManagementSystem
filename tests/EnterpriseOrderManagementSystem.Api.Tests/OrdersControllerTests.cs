@@ -1,15 +1,16 @@
 ﻿
+using EnterpriseOrderManagementSystem.Api.Contracts.Responses.Common;
+using EnterpriseOrderManagementSystem.Api.Contracts.Responses.Orders;
+using EnterpriseOrderManagementSystem.Application.Common.Exceptions;
 using EnterpriseOrderManagementSystem.Application.Common.Models;
 using EnterpriseOrderManagementSystem.Application.DTOs.Orders;
 using EnterpriseOrderManagementSystem.Application.Features.Orders.Commands;
 using EnterpriseOrderManagementSystem.Application.Features.Orders.Queries;
 using EnterpriseOrderManagementSystem.Domain.Enums;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Moq;
 using System.Net;
 using System.Net.Http.Json;
-using Moq;
-using EnterpriseOrderManagementSystem.Api.Contracts.Responses.Orders;
-using EnterpriseOrderManagementSystem.Api.Contracts.Responses.Common;
 
 namespace EnterpriseOrderManagementSystem.Api.Tests;
 
@@ -76,7 +77,8 @@ public sealed class OrdersControllerTests
     [Fact]
     public async Task GetById_WhenOrderDoesNotExist_ShouldReturn404()
     {
-        // Arrange
+        #region Arrange
+
         var orderId = Guid.NewGuid();
 
         _factory.SenderMock
@@ -84,14 +86,24 @@ public sealed class OrdersControllerTests
                 It.Is<GetOrderByIdQuery>(
                     query => query.OrderId == orderId),
                 It.IsAny<CancellationToken>()))
-            .ReturnsAsync((OrderDto?)null);
+            .ThrowsAsync(new NotFoundException(
+                "Order",
+                orderId));
 
-        // Act
+        #endregion
+
+        #region Act
+
         var response = await _client.GetAsync(
             $"/api/Orders/{orderId}");
 
-        // Assert
+        #endregion
+
+        #region Assert
+
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+
+        #endregion
     }
 
     [Fact]

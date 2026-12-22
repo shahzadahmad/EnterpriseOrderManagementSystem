@@ -68,12 +68,7 @@ public sealed class PaymentsController : BaseApiController
     {
         var payment = await Sender.Send(
             new GetPaymentByIdQuery(id),
-            cancellationToken);
-
-        if (payment is null)
-        {
-            return NotFound();
-        }
+            cancellationToken);        
 
         return Ok(payment.ToResponse());
     }

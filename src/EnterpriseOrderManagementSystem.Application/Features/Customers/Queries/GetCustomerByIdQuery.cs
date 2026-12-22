@@ -4,4 +4,4 @@ using MediatR;
 
 namespace EnterpriseOrderManagementSystem.Application.Features.Customers.Queries;
 
-public sealed record GetCustomerByIdQuery(Guid CustomerId) : IQuery<CustomerDto?>;
+public sealed record GetCustomerByIdQuery(Guid CustomerId) : IQuery<CustomerDto>;

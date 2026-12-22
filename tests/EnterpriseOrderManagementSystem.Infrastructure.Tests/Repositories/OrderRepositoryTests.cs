@@ -10,25 +10,31 @@ namespace EnterpriseOrderManagementSystem.Infrastructure.Tests.Repositories;
 [Collection("SQL Server")]
 public sealed class OrderRepositoryTests
 {
+    #region Fields
+
     private readonly SqlServerFixture _fixture;
 
-    public OrderRepositoryTests(
-        SqlServerFixture fixture)
+    #endregion
+
+    #region Constructor
+
+    public OrderRepositoryTests(SqlServerFixture fixture)
     {
         _fixture = fixture;
     }
+
+    #endregion
 
     #region Add And Get By Id
 
     [Fact]
     public async Task AddAsync_ThenGetByIdAsync_ShouldReturnOrderWithItems()
     {
-        // Arrange
-        await using var context =
-            _fixture.CreateDbContext();
+        #region Arrange
 
-        var repository =
-            new OrderRepository(context);
+        await using var context = _fixture.CreateDbContext();
+
+        var repository = new OrderRepository(context);
 
         var customerId = Guid.NewGuid();
         var warehouseId = Guid.NewGuid();
@@ -36,10 +42,9 @@ public sealed class OrderRepositoryTests
         var firstProductId = Guid.NewGuid();
         var secondProductId = Guid.NewGuid();
 
-        var order =
-            Order.Create(
-                customerId,
-                warehouseId);
+        var order = Order.Create(
+            customerId,
+            warehouseId);
 
         order.AddItem(
             firstProductId,
@@ -70,66 +75,45 @@ public sealed class OrderRepositoryTests
         var expectedTotalAmount = order.TotalAmount.Amount;
         var expectedTotalCurrency = order.TotalAmount.Currency;
 
-        // Act
+        #endregion
+
+        #region Act
+
         await repository.AddAsync(order);
 
         await context.SaveChangesAsync();
 
         // Verify persistence using a fresh DbContext.
-        await using var verificationContext =
-            _fixture.CreateDbContext();
+        await using var verificationContext = _fixture.CreateDbContext();
 
-        var verificationRepository =
-            new OrderRepository(verificationContext);
+        var verificationRepository = new OrderRepository(verificationContext);
 
-        var result =
-            await verificationRepository.GetByIdAsync(
-                order.Id);
+        var result = await verificationRepository.GetByIdAsync(order.Id);
 
-        // Assert
+        #endregion
+
+        #region Assert
+
         Assert.NotNull(result);
 
-        Assert.Equal(
-            order.Id,
-            result.Id);
+        Assert.Equal(order.Id, result.Id);
+        Assert.Equal(customerId, result.CustomerId);
+        Assert.Equal(warehouseId, result.WarehouseId);
+        Assert.Equal(order.OrderNumber, result.OrderNumber);
 
-        Assert.Equal(
-            customerId,
-            result.CustomerId);
+        Assert.Equal(expectedItems.Count, result.Items.Count);
 
-        Assert.Equal(
-            warehouseId,
-            result.WarehouseId);
-
-        Assert.Equal(
-            order.OrderNumber,
-            result.OrderNumber);
-
-        Assert.Equal(
-            expectedItems.Count,
-            result.Items.Count);
-
-        Assert.Equal(
-            expectedTotalAmount,
-            result.TotalAmount.Amount);
-
-        Assert.Equal(
-            expectedTotalCurrency,
-            result.TotalAmount.Currency);
+        Assert.Equal(expectedTotalAmount, result.TotalAmount.Amount);
+        Assert.Equal(expectedTotalCurrency, result.TotalAmount.Currency);
 
         foreach (var expectedItem in expectedItems)
         {
             var actualItem = Assert.Single(
-                result.Items.Where(item =>
-                    item.ProductId == expectedItem.ProductId));
+                result.Items,
+                item => item.ProductId == expectedItem.ProductId);
 
-            Assert.Equal(
-                expectedItem.ProductName,
-                actualItem.ProductName);
-
-            Assert.Equal(
-                expectedItem.Quantity,
-                actualItem.Quantity);
+            Assert.Equal(expectedItem.ProductName, actualItem.ProductName);
+            Assert.Equal(expectedItem.Quantity, actualItem.Quantity);
 
             Assert.Equal(
                 expectedItem.UnitPriceAmount,
@@ -147,6 +131,8 @@ public sealed class OrderRepositoryTests
                 expectedItem.LineTotalCurrency,
                 actualItem.LineTotal.Currency);
         }
+
+        #endregion
     }
 
     #endregion
