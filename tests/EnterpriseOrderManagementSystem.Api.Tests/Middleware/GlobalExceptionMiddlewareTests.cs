@@ -85,12 +85,13 @@ public sealed class GlobalExceptionMiddlewareTests
         Assert.True(root.TryGetProperty("traceId", out _));
     }
 
+
     [Fact]
     public async Task InvokeAsync_WhenConflictOccurs_Returns409ProblemDetails()
     {
         // Arrange
         var exception = new ConflictException(
-            "The customer already exists.");
+            "A payment already exists for this order.");
 
         // Act
         var result = await InvokeMiddlewareAsync(exception);
@@ -99,11 +100,31 @@ public sealed class GlobalExceptionMiddlewareTests
         var root = json.RootElement;
 
         // Assert
-        Assert.Equal(StatusCodes.Status409Conflict, result.Context.Response.StatusCode);
-        Assert.Equal("CONFLICT", root.GetProperty("errorCode").GetString());
         Assert.Equal(
-            "The customer already exists.",
+            StatusCodes.Status409Conflict,
+            result.Context.Response.StatusCode);
+
+        Assert.Equal(
+            "application/problem+json",
+            result.Context.Response.ContentType);
+
+        Assert.Equal(
+            "Conflict",
+            root.GetProperty("title").GetString());
+
+        Assert.Equal(
+            StatusCodes.Status409Conflict,
+            root.GetProperty("status").GetInt32());
+
+        Assert.Equal(
+            "A payment already exists for this order.",
             root.GetProperty("detail").GetString());
+
+        Assert.Equal(
+            "CONFLICT",
+            root.GetProperty("errorCode").GetString());
+
+        Assert.True(root.TryGetProperty("traceId", out _));
     }
 
     [Fact]
@@ -111,7 +132,7 @@ public sealed class GlobalExceptionMiddlewareTests
     {
         // Arrange
         var exception = new BusinessRuleViolationException(
-            "The requested operation violates a business rule.");
+            "An order cannot be shipped before confirmation.");
 
         // Act
         var result = await InvokeMiddlewareAsync(exception);
@@ -120,10 +141,31 @@ public sealed class GlobalExceptionMiddlewareTests
         var root = json.RootElement;
 
         // Assert
-        Assert.Equal(StatusCodes.Status400BadRequest, result.Context.Response.StatusCode);
+        Assert.Equal(
+            StatusCodes.Status400BadRequest,
+            result.Context.Response.StatusCode);
+
+        Assert.Equal(
+            "application/problem+json",
+            result.Context.Response.ContentType);
+
+        Assert.Equal(
+            "Business Rule Violation",
+            root.GetProperty("title").GetString());
+
+        Assert.Equal(
+            StatusCodes.Status400BadRequest,
+            root.GetProperty("status").GetInt32());
+
+        Assert.Equal(
+            "An order cannot be shipped before confirmation.",
+            root.GetProperty("detail").GetString());
+
         Assert.Equal(
             "BUSINESS_RULE_VIOLATION",
             root.GetProperty("errorCode").GetString());
+
+        Assert.True(root.TryGetProperty("traceId", out _));
     }
 
     [Fact]
