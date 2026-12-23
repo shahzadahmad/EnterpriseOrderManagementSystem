@@ -1,3 +1,4 @@
+using EnterpriseOrderManagementSystem.Api.Middleware;
 using EnterpriseOrderManagementSystem.API.Middleware;
 using EnterpriseOrderManagementSystem.Application.DependencyInjection;
 using EnterpriseOrderManagementSystem.Infrastructure.DependencyInjection;
@@ -76,34 +77,45 @@ var app = builder.Build();
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
+
     app.UseSwaggerUI(options =>
     {
-        options.SwaggerEndpoint("/swagger/v1/swagger.json", "Enterprise Order Management System API v1");
+        options.SwaggerEndpoint(
+            "/swagger/v1/swagger.json",
+            "Enterprise Order Management System API v1");
+
         options.RoutePrefix = "swagger";
     });
 
-
     #region Database Seeding
 
-    using var scope =
-        app.Services.CreateScope();
+    using var scope = app.Services.CreateScope();
 
-    var seeder =
-        scope.ServiceProvider
-            .GetRequiredService<DatabaseSeeder>();
+    var seeder = scope.ServiceProvider
+        .GetRequiredService<DatabaseSeeder>();
 
     await seeder.SeedAsync();
 
     #endregion
 }
 
-// Convert downstream exceptions into the API's error response format.
+// 1. Generate or propagate the correlation ID.
+// Must execute before exception handling.
+app.UseMiddleware<CorrelationIdMiddleware>();
+
+// 2. Handle unhandled exceptions using RFC 9457 ProblemDetails.
 app.UseGlobalExceptionHandling();
 
+// 3. Redirect HTTP requests to HTTPS.
 app.UseHttpsRedirection();
 
+// 4. Authentication (register here when authentication is configured).
+// app.UseAuthentication();
+
+// 5. Authorization.
 app.UseAuthorization();
 
+// 6. Map controller endpoints.
 app.MapControllers();
 
 #endregion

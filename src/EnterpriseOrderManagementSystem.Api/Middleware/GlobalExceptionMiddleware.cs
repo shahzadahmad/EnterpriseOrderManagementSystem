@@ -187,7 +187,8 @@ public sealed class GlobalExceptionMiddleware
         AddExtensions(
             problemDetails,
             "VALIDATION_ERROR",
-            context.TraceIdentifier);
+            context.TraceIdentifier,
+            context.Items["X-Correlation-ID"]?.ToString());
 
         return problemDetails;
     }
@@ -214,7 +215,8 @@ public sealed class GlobalExceptionMiddleware
         AddExtensions(
             problemDetails,
             errorCode,
-            context.TraceIdentifier);
+            context.TraceIdentifier,
+            context.Items["X-Correlation-ID"]?.ToString());
 
         return problemDetails;
     }
@@ -245,10 +247,16 @@ public sealed class GlobalExceptionMiddleware
     private static void AddExtensions(
         ProblemDetails problemDetails,
         string errorCode,
-        string traceId)
+        string traceId,
+        string? correlationId = null)
     {
         problemDetails.Extensions["errorCode"] = errorCode;
         problemDetails.Extensions["traceId"] = traceId;
+
+        if (!string.IsNullOrWhiteSpace(correlationId))
+        {
+            problemDetails.Extensions["correlationId"] = correlationId;
+        }
     }
 
     #endregion
