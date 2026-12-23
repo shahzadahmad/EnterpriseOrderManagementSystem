@@ -3,6 +3,8 @@ using EnterpriseOrderManagementSystem.Application.Common.Exceptions;
 using EnterpriseOrderManagementSystem.Domain.Common.Exceptions;
 using FluentValidation;
 using Microsoft.AspNetCore.Mvc;
+using System.Text;
+using System.Text.Json;
 
 namespace EnterpriseOrderManagementSystem.Api.Middleware;
 
@@ -12,10 +14,20 @@ namespace EnterpriseOrderManagementSystem.Api.Middleware;
 /// </summary>
 public sealed class GlobalExceptionMiddleware
 {
+    #region Constants
+
     private const string ProblemContentType = "application/problem+json";
+
+    #endregion
+
+    #region Fields
 
     private readonly RequestDelegate _next;
     private readonly ILogger<GlobalExceptionMiddleware> _logger;
+
+    #endregion
+
+    #region Constructor
 
     public GlobalExceptionMiddleware(
         RequestDelegate next,
@@ -24,6 +36,10 @@ public sealed class GlobalExceptionMiddleware
         _next = next;
         _logger = logger;
     }
+
+    #endregion
+
+    #region Public Methods
 
     /// <summary>
     /// Executes the next middleware and handles exceptions raised downstream.
@@ -56,7 +72,13 @@ public sealed class GlobalExceptionMiddleware
         }
     }
 
+    #endregion
 
+    #region Private Methods
+
+    /// <summary>
+    /// Maps exceptions to appropriate Problem Details responses.
+    /// </summary>
     private async Task HandleExceptionAsync(
         HttpContext context,
         Exception exception)
@@ -109,23 +131,31 @@ public sealed class GlobalExceptionMiddleware
             _ => CreateUnexpectedProblemDetails(context, exception)
         };
 
+        await WriteProblemDetailsAsync(context, problemDetails);
+    }
+
+    /// <summary>
+    /// Writes the Problem Details response using the RFC 9457 media type.
+    /// </summary>
+    private static async Task WriteProblemDetailsAsync(
+        HttpContext context,
+        ProblemDetails problemDetails)
+    {
         context.Response.Clear();
 
         context.Response.StatusCode = problemDetails.Status
             ?? StatusCodes.Status500InternalServerError;
 
-        // RFC 9457 requires this media type for Problem Details responses.
         context.Response.ContentType = ProblemContentType;
 
-        var json = System.Text.Json.JsonSerializer.Serialize(
+        var json = JsonSerializer.Serialize(
             problemDetails,
             problemDetails.GetType(),
-            new System.Text.Json.JsonSerializerOptions(
-                System.Text.Json.JsonSerializerDefaults.Web));
+            new JsonSerializerOptions(JsonSerializerDefaults.Web));
 
         await context.Response.WriteAsync(
             json,
-            System.Text.Encoding.UTF8,
+            Encoding.UTF8,
             context.RequestAborted);
     }
 
@@ -198,7 +228,7 @@ public sealed class GlobalExceptionMiddleware
     {
         _logger.LogError(
             exception,
-            "Unhandled exception. TraceId: {TraceId}",
+            "An unexpected exception occurred while processing request {TraceId}.",
             context.TraceIdentifier);
 
         return CreateProblemDetails(
@@ -210,7 +240,7 @@ public sealed class GlobalExceptionMiddleware
     }
 
     /// <summary>
-    /// Adds application-specific metadata to the standard Problem Details response.
+    /// Adds application-specific metadata to the Problem Details response.
     /// </summary>
     private static void AddExtensions(
         ProblemDetails problemDetails,
@@ -220,4 +250,6 @@ public sealed class GlobalExceptionMiddleware
         problemDetails.Extensions["errorCode"] = errorCode;
         problemDetails.Extensions["traceId"] = traceId;
     }
+
+    #endregion
 }

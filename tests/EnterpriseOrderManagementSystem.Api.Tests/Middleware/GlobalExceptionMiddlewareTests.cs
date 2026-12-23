@@ -199,6 +199,52 @@ public sealed class GlobalExceptionMiddlewareTests
             root.ToString());
     }
 
+    [Fact]
+    public async Task InvokeAsync_WhenUnexpectedExceptionOccurs_ReturnsGenericProblemDetails()
+    {
+        // Arrange
+        var exception = new Exception(
+            "Sensitive database connection information.");
+
+        var (context, json) = await InvokeMiddlewareAsync(exception);
+
+        using (json)
+        {
+            // Assert
+            Assert.Equal(
+                StatusCodes.Status500InternalServerError,
+                context.Response.StatusCode);
+
+            Assert.Equal(
+                "application/problem+json",
+                context.Response.ContentType);
+
+            Assert.Equal(
+                "Internal Server Error",
+                json.RootElement.GetProperty("title").GetString());
+
+            Assert.Equal(
+                500,
+                json.RootElement.GetProperty("status").GetInt32());
+
+            Assert.Equal(
+                "An unexpected error occurred. Please try again later.",
+                json.RootElement.GetProperty("detail").GetString());
+
+            Assert.Equal(
+                "INTERNAL_SERVER_ERROR",
+                json.RootElement.GetProperty("errorCode").GetString());
+
+            Assert.Equal(
+                context.TraceIdentifier,
+                json.RootElement.GetProperty("traceId").GetString());
+
+            Assert.DoesNotContain(
+                "Sensitive database connection information.",
+                json.RootElement.GetRawText());
+        }
+    }
+
     private static async Task<(
         DefaultHttpContext Context,
         JsonDocument Json)> InvokeMiddlewareAsync(
