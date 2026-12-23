@@ -18,6 +18,8 @@ public sealed class GlobalExceptionMiddleware
 
     private const string ProblemContentType = "application/problem+json";
 
+    private const string CorrelationIdKey = "X-Correlation-ID";
+
     #endregion
 
     #region Fields
@@ -136,13 +138,26 @@ public sealed class GlobalExceptionMiddleware
 
     /// <summary>
     /// Writes the Problem Details response using the RFC 9457 media type.
+    /// Preserves the correlation ID response header after clearing the response.
     /// </summary>
     private static async Task WriteProblemDetailsAsync(
         HttpContext context,
         ProblemDetails problemDetails)
     {
+        // Clear any previously configured response.
         context.Response.Clear();
 
+        // Restore the correlation ID response header.
+        if (context.Items.TryGetValue(
+                CorrelationIdKey,
+                out var correlationId)
+            && correlationId is not null)
+        {
+            context.Response.Headers[CorrelationIdKey] =
+                correlationId.ToString();
+        }
+
+        // Configure the ProblemDetails response.
         context.Response.StatusCode = problemDetails.Status
             ?? StatusCodes.Status500InternalServerError;
 
@@ -188,7 +203,7 @@ public sealed class GlobalExceptionMiddleware
             problemDetails,
             "VALIDATION_ERROR",
             context.TraceIdentifier,
-            context.Items["X-Correlation-ID"]?.ToString());
+            context.Items[CorrelationIdKey]?.ToString());
 
         return problemDetails;
     }
@@ -216,7 +231,7 @@ public sealed class GlobalExceptionMiddleware
             problemDetails,
             errorCode,
             context.TraceIdentifier,
-            context.Items["X-Correlation-ID"]?.ToString());
+            context.Items[CorrelationIdKey]?.ToString());
 
         return problemDetails;
     }
