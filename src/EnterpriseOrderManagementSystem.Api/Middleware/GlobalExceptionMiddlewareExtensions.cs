@@ -1,6 +1,4 @@
-﻿using EnterpriseOrderManagementSystem.Api.Middleware;
-
-namespace EnterpriseOrderManagementSystem.API.Middleware;
+﻿namespace EnterpriseOrderManagementSystem.Api.Middleware;
 
 public static class GlobalExceptionMiddlewareExtensions
 {

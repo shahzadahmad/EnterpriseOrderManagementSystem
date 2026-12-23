@@ -1,5 +1,5 @@
 using EnterpriseOrderManagementSystem.Api.Middleware;
-using EnterpriseOrderManagementSystem.API.Middleware;
+using EnterpriseOrderManagementSystem.Api.Swagger;
 using EnterpriseOrderManagementSystem.Application.DependencyInjection;
 using EnterpriseOrderManagementSystem.Infrastructure.DependencyInjection;
 using EnterpriseOrderManagementSystem.Infrastructure.Persistence.Seeding;
@@ -9,12 +9,10 @@ var builder = WebApplication.CreateBuilder(args);
 
 #region Service Registration
 
-
+// Register controllers and standardize automatic model-validation failures.
 builder.Services.AddControllers()
     .ConfigureApiBehaviorOptions(options =>
     {
-        // Standardize automatic model-validation failures
-        // using the RFC 9457 Problem Details format.
         options.InvalidModelStateResponseFactory = actionContext =>
         {
             var errors = actionContext.ModelState
@@ -38,10 +36,19 @@ builder.Services.AddControllers()
                 Instance = actionContext.HttpContext.Request.Path
             };
 
-            // Add the same application metadata used by global exception handling.
+            // Add application-specific metadata.
             problemDetails.Extensions["errorCode"] = "VALIDATION_ERROR";
             problemDetails.Extensions["traceId"] =
                 actionContext.HttpContext.TraceIdentifier;
+
+            // Include correlation ID when available.
+            if (actionContext.HttpContext.Items.TryGetValue(
+                    "X-Correlation-ID",
+                    out var correlationId))
+            {
+                problemDetails.Extensions["correlationId"] =
+                    correlationId?.ToString();
+            }
 
             var result = new BadRequestObjectResult(problemDetails);
 
@@ -51,8 +58,9 @@ builder.Services.AddControllers()
         };
     });
 
-// Swagger / OpenAPI services for interactive API testing.
+// Swagger / OpenAPI services.
 builder.Services.AddEndpointsApiExplorer();
+
 builder.Services.AddSwaggerGen(options =>
 {
     options.SwaggerDoc("v1", new Microsoft.OpenApi.OpenApiInfo
@@ -61,9 +69,12 @@ builder.Services.AddSwaggerGen(options =>
         Version = "v1",
         Description = "API endpoints for the Enterprise Order Management System."
     });
+
+    // Document standardized RFC 9457 ProblemDetails responses.
+    options.OperationFilter<ProblemDetailsOperationFilter>();
 });
 
-
+// Application and Infrastructure services.
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 
@@ -73,7 +84,7 @@ var app = builder.Build();
 
 #region HTTP Request Pipeline
 
-// Enable Swagger UI in Development so endpoints can be tested interactively.
+// Enable Swagger UI in Development.
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
@@ -100,7 +111,6 @@ if (app.Environment.IsDevelopment())
 }
 
 // 1. Generate or propagate the correlation ID.
-// Must execute before exception handling.
 app.UseMiddleware<CorrelationIdMiddleware>();
 
 // 2. Handle unhandled exceptions using RFC 9457 ProblemDetails.
@@ -109,7 +119,7 @@ app.UseGlobalExceptionHandling();
 // 3. Redirect HTTP requests to HTTPS.
 app.UseHttpsRedirection();
 
-// 4. Authentication (register here when authentication is configured).
+// 4. Authentication (when configured).
 // app.UseAuthentication();
 
 // 5. Authorization.
@@ -122,8 +132,9 @@ app.MapControllers();
 
 app.Run();
 
-
-// Allows WebApplicationFactory to bootstrap the API in integration tests.
+/// <summary>
+/// Allows WebApplicationFactory to bootstrap the API in integration tests.
+/// </summary>
 public partial class Program
 {
 }
