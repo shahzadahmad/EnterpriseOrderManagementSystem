@@ -4,13 +4,11 @@ using Microsoft.AspNetCore.Http;
 
 namespace EnterpriseOrderManagementSystem.Infrastructure.Services.CurrentUser;
 
-public sealed class CurrentUserService
-    : ICurrentUserService
+public sealed class CurrentUserService : ICurrentUserService
 {
     private readonly IHttpContextAccessor _httpContextAccessor;
 
-    public CurrentUserService(
-        IHttpContextAccessor httpContextAccessor)
+    public CurrentUserService(IHttpContextAccessor httpContextAccessor)
     {
         _httpContextAccessor = httpContextAccessor;
     }
@@ -22,10 +20,10 @@ public sealed class CurrentUserService
         get
         {
             var value = _httpContextAccessor
-                .HttpContext?
-                .User
-                .FindFirst(ClaimTypes.NameIdentifier)?
-                .Value;
+                            .HttpContext?
+                            .User
+                            .FindFirst(ClaimTypes.NameIdentifier)?
+                            .Value;
 
             if (!Guid.TryParse(value, out var userId))
             {

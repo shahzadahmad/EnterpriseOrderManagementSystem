@@ -3,11 +3,17 @@ using EnterpriseOrderManagementSystem.Domain.Aggregates.InventoryAggregate;
 using EnterpriseOrderManagementSystem.Domain.Aggregates.OrderAggregate;
 using EnterpriseOrderManagementSystem.Domain.Aggregates.PaymentAggregate;
 using EnterpriseOrderManagementSystem.Domain.Aggregates.ProductAggregate;
+using EnterpriseOrderManagementSystem.Infrastructure.Identity.Entities;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace EnterpriseOrderManagementSystem.Infrastructure.Persistence.Context;
 
-public sealed class AppDbContext : DbContext
+/// <summary>
+/// Application database context containing domain and Identity persistence.
+/// </summary>
+public sealed class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>
 {
     #region Constructor
 
@@ -19,7 +25,7 @@ public sealed class AppDbContext : DbContext
 
     #endregion
 
-    #region DbSets
+    #region Domain DbSets
 
     public DbSet<Customer> Customers =>
         Set<Customer>();
