@@ -1,9 +1,12 @@
 ﻿using EnterpriseOrderManagementSystem.Application.Abstractions.Persistence;
+using EnterpriseOrderManagementSystem.Application.Abstractions.Security;
 using EnterpriseOrderManagementSystem.Application.Abstractions.Services;
 using EnterpriseOrderManagementSystem.Application.Abstractions.Services.PaymentGateway;
 using EnterpriseOrderManagementSystem.Application.Common.Interfaces;
 using EnterpriseOrderManagementSystem.Domain.Repositories;
+using EnterpriseOrderManagementSystem.Infrastructure.Identity.Configuration;
 using EnterpriseOrderManagementSystem.Infrastructure.Identity.Entities;
+using EnterpriseOrderManagementSystem.Infrastructure.Identity.Services;
 using EnterpriseOrderManagementSystem.Infrastructure.Persistence.Context;
 using EnterpriseOrderManagementSystem.Infrastructure.Persistence.Repositories;
 using EnterpriseOrderManagementSystem.Infrastructure.Persistence.Seeding;
@@ -57,6 +60,45 @@ public static class DependencyInjection
             .AddRoles<IdentityRole<Guid>>()
             .AddEntityFrameworkStores<AppDbContext>()
             .AddDefaultTokenProviders();
+
+        #endregion
+
+        #region JWT Authentication
+
+        services
+            .AddOptions<JwtOptions>()
+            .Bind(configuration.GetSection(JwtOptions.SectionName))
+            .Validate(
+                options => !string.IsNullOrWhiteSpace(options.Issuer),
+                "JWT issuer is required.")
+            .Validate(
+                options => !string.IsNullOrWhiteSpace(options.Audience),
+                "JWT audience is required.")
+            .Validate(
+                options =>
+                {
+                    if (string.IsNullOrWhiteSpace(options.SecretKey))
+                    {
+                        return false;
+                    }
+
+                    try
+                    {
+                        return Convert.FromBase64String(
+                            options.SecretKey).Length >= 32;
+                    }
+                    catch (FormatException)
+                    {
+                        return false;
+                    }
+                },
+                "JWT secret must be valid Base64 containing at least 32 bytes.")
+            .Validate(
+                options => options.AccessTokenExpirationMinutes > 0,
+                "JWT expiration must be greater than zero.")
+            .ValidateOnStart();
+
+        services.AddScoped<IJwtTokenService, JwtTokenService>();
 
         #endregion
 

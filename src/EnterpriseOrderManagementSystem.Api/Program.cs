@@ -1,9 +1,15 @@
+
 using EnterpriseOrderManagementSystem.Api.Middleware;
 using EnterpriseOrderManagementSystem.Api.Swagger;
 using EnterpriseOrderManagementSystem.Application.DependencyInjection;
 using EnterpriseOrderManagementSystem.Infrastructure.DependencyInjection;
+using EnterpriseOrderManagementSystem.Infrastructure.Identity.Configuration;
 using EnterpriseOrderManagementSystem.Infrastructure.Persistence.Seeding;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Tokens;
+using System.Security.Claims;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -58,7 +64,7 @@ builder.Services.AddControllers()
         };
     });
 
-// Swagger / OpenAPI services.
+// Register Swagger / OpenAPI services.
 builder.Services.AddEndpointsApiExplorer();
 
 builder.Services.AddSwaggerGen(options =>
@@ -74,41 +80,114 @@ builder.Services.AddSwaggerGen(options =>
     options.OperationFilter<ProblemDetailsOperationFilter>();
 });
 
-// Application and Infrastructure services.
+// Register Application and Infrastructure services.
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 
 #endregion
 
-var app = builder.Build();
+#region Authentication and Authorization
 
-#region HTTP Request Pipeline
+// Register JWT Bearer authentication.
+builder.Services
+    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer();
 
-// Enable Swagger UI in Development.
-if (app.Environment.IsDevelopment())
-{
-    app.UseSwagger();
-
-    app.UseSwaggerUI(options =>
+// Configure JWT Bearer options using validated JwtOptions.
+builder.Services
+    .AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+    .Configure<IOptions<JwtOptions>>((options, jwtOptionsAccessor) =>
     {
-        options.SwaggerEndpoint(
-            "/swagger/v1/swagger.json",
-            "Enterprise Order Management System API v1");
+        var jwtOptions = jwtOptionsAccessor.Value;
 
-        options.RoutePrefix = "swagger";
+        // Validate JWT secret configuration.
+        if (string.IsNullOrWhiteSpace(jwtOptions.SecretKey))
+        {
+            throw new InvalidOperationException(
+                "JWT secret key is not configured.");
+        }
+
+        byte[] secretKey;
+
+        try
+        {
+            secretKey = Convert.FromBase64String(jwtOptions.SecretKey);
+        }
+        catch (FormatException exception)
+        {
+            throw new InvalidOperationException(
+                "JWT secret key must be a valid Base64 value.",
+                exception);
+        }
+
+        if (secretKey.Length < 32)
+        {
+            throw new InvalidOperationException(
+                "JWT secret key must contain at least 32 bytes.");
+        }
+
+        var signingKey = new SymmetricSecurityKey(secretKey);
+
+        options.MapInboundClaims = true;
+        options.SaveToken = false;
+        options.IncludeErrorDetails = false;
+
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            // Validate token issuer.
+            ValidateIssuer = true,
+            ValidIssuer = jwtOptions.Issuer,
+
+            // Validate token audience.
+            ValidateAudience = true,
+            ValidAudience = jwtOptions.Audience,
+
+            // Validate token signature.
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = signingKey,
+
+            // Validate token lifetime.
+            ValidateLifetime = true,
+            RequireExpirationTime = true,
+
+            // Allow a small clock difference between systems.
+            ClockSkew = TimeSpan.FromSeconds(30),
+
+            // Map JWT claims to ASP.NET Core identity claims.
+            NameClaimType = ClaimTypes.NameIdentifier,
+            RoleClaimType = ClaimTypes.Role,
+
+            // Only allow the configured HMAC SHA-256 algorithm.
+            ValidAlgorithms =
+            [
+                SecurityAlgorithms.HmacSha256
+            ]
+        };
     });
 
-    #region Database Seeding
+// Register authorization services.
+builder.Services.AddAuthorization();
 
+#endregion
+
+var app = builder.Build();
+
+#region Database Seeding
+
+// Seed initial data only in Development.
+if (app.Environment.IsDevelopment())
+{
     using var scope = app.Services.CreateScope();
 
     var seeder = scope.ServiceProvider
         .GetRequiredService<DatabaseSeeder>();
 
     await seeder.SeedAsync();
-
-    #endregion
 }
+
+#endregion
+
+#region HTTP Request Middleware Pipeline
 
 // 1. Generate or propagate the correlation ID.
 app.UseMiddleware<CorrelationIdMiddleware>();
@@ -119,10 +198,10 @@ app.UseGlobalExceptionHandling();
 // 3. Redirect HTTP requests to HTTPS.
 app.UseHttpsRedirection();
 
-// 4. Authentication (when configured).
-// app.UseAuthentication();
+// 4. Authenticate incoming requests using JWT Bearer tokens.
+app.UseAuthentication();
 
-// 5. Authorization.
+// 5. Authorize authenticated requests.
 app.UseAuthorization();
 
 // 6. Map controller endpoints.
